@@ -6,33 +6,36 @@ set_option maxHeartbeats 800000
 set_option maxRecDepth 10000
 
 /-!
-# BSD389 Audit File — Elliptic Curve 389a1
+# BSD389 Audit File — Elliptic Curve 389a1 (Refactored)
 
 Curve:
   y² + y = x³ + x² - 2x
 
-Separates:
-- finite modular point counts and coprimality (`TorsionAndRank389`);
-- cubic multiplication algebra, polynomial roots, specialization homomorphism,
-  and square-residue closure modulo 389 (`LocalKummer389`);
-- finite mod-8 square/nonsquare search (`Selmer2LocalChecks389`);
-- 2-division polynomial & algebra bridge (`TwoDivision389`, `Curve389Bridge`);
-- explicit conditional Selmer, Mordell-Weil, analytic, and BSD obligations
-  (`BSD389Obligations`).
+Structure:
+- `TorsionAndRank389`: verified finite modular point counts and coprimality for p = 5 and p = 11.
+- `LocalKummer389`: cubic multiplication algebra, polynomial roots mod 389,
+  specialization homomorphism, square-residue closure, and mod-8 checks.
+- `Selmer2LocalChecks389`: local mod-8 square/nonsquare obstruction for `uP`.
+- `TwoDivision389`: verified 2-division polynomial identities over `ℚ` and an explicit
+  hypothesis structure for the algebra identification.
+- `Curve389Bridge`: rational points `P0 = (0, 0)` and `Q1 = (1, 0)` on `389a1` and an
+  explicit hypothesis structure for a genuine Kummer bridge.
+- `BSD389Obligations`: conditional specification of the BSD data and arithmetic
+  consequences derived from those hypotheses.
 -/
 
 namespace TorsionAndRank389
 
-def onCurveModB (p x y : ℕ) : Bool :=
+def onCurveMod (p x y : ℕ) : Bool :=
   decide ((y ^ 2 + y) % p = (x ^ 3 + x ^ 2 + 2 * p - 2 * x) % p)
 
 def affinePoints (p : ℕ) : Finset (Fin p × Fin p) :=
-  Finset.univ.filter (fun xy => onCurveModB p xy.1.val xy.2.val)
+  Finset.univ.filter (fun xy => onCurveMod p xy.1.val xy.2.val)
 
 def affinePointCount (p : ℕ) : ℕ :=
   (affinePoints p).card
 
-/-- Affine count plus the distinguished point at infinity. -/
+/-- Affine count plus the point at infinity. -/
 def projCount389 (p : ℕ) : ℕ :=
   affinePointCount p + 1
 
@@ -141,7 +144,7 @@ lemma roots_distinct_mod389 : (210 - (-30)) % 389 ≠ 0 := by
 
 theorem residue_mul_sub_mul_residue (x y : CubicZ) (k : ℤ) :
     residue (mul x y) k - residue x k * residue y k =
-      - definingPolynomial k *
+      -definingPolynomial k *
         (x.c1 * y.c2 + x.c2 * y.c1 + (k + 1) * x.c2 * y.c2) := by
   simp [residue, mul, definingPolynomial]
   ring
@@ -267,13 +270,15 @@ theorem shifted_polynomial_identity (t : ℚ) :
   rw [shiftedTwoDivisionCubic, scaled_polynomial_identity]
   ring
 
-structure TwoDivisionAlgebraIdentification where
-  algebraEquivExists : Prop
-  proofOfEquivalence : algebraEquivExists
+/-- Explicit hypothesis bundle for the formal identification of the 2-division algebra
+with `CubicZ` (not yet constructed from first principles in this file). -/
+structure TwoDivisionAlgebraHypotheses where
+  algebraEquivStatement : Prop
+  holds : algebraEquivStatement
 
-theorem two_division_algebra_identified_with_cubicZ
-    (h : TwoDivisionAlgebraIdentification) : h.algebraEquivExists :=
-  h.proofOfEquivalence
+theorem two_division_algebra_identified_from_hypotheses
+    (h : TwoDivisionAlgebraHypotheses) : h.algebraEquivStatement :=
+  h.holds
 
 end TwoDivision389
 
@@ -294,32 +299,17 @@ def Q1 : Curve389Pt where
   y := 0
   onCurve := by norm_num
 
-def toCubicExplicit : Curve389Pt → LocalKummer389.CubicZ
-  | ⟨x, y, _⟩ =>
-      if x = 0 ∧ y = 0 then LocalKummer389.uP
-      else if x = 1 ∧ y = 0 then LocalKummer389.uQ
-      else LocalKummer389.zero
-
-lemma toCubicExplicit_P0 : toCubicExplicit P0 = LocalKummer389.uP := by
-  simp [toCubicExplicit, P0]
-
-lemma toCubicExplicit_Q1 : toCubicExplicit Q1 = LocalKummer389.uQ := by
-  simp [toCubicExplicit, Q1]
-
-structure CubicKummerBridge where
+/-- Explicit hypothesis bundle for an algebraic Kummer map into `LocalKummer389.CubicZ`
+mapping `P0` to `uP` and `Q1` to `uQ`. -/
+structure CubicKummerHypotheses where
   toCubic : Curve389Pt → LocalKummer389.CubicZ
   mapsP : toCubic P0 = LocalKummer389.uP
   mapsQ : toCubic Q1 = LocalKummer389.uQ
 
-def explicitCubicKummerBridge : CubicKummerBridge where
-  toCubic := toCubicExplicit
-  mapsP := toCubicExplicit_P0
-  mapsQ := toCubicExplicit_Q1
-
-theorem P_image (h : CubicKummerBridge) : h.toCubic P0 = LocalKummer389.uP :=
+theorem P_image (h : CubicKummerHypotheses) : h.toCubic P0 = LocalKummer389.uP :=
   h.mapsP
 
-theorem Q_image (h : CubicKummerBridge) : h.toCubic Q1 = LocalKummer389.uQ :=
+theorem Q_image (h : CubicKummerHypotheses) : h.toCubic Q1 = LocalKummer389.uQ :=
   h.mapsQ
 
 end Curve389Bridge
@@ -348,7 +338,9 @@ theorem mw_mod2_eq_two_and_sha2_trivial (h : Selmer2ExactSequence389) :
     omega
   exact ⟨hMW, hSha⟩
 
-structure BSD389Bundle where
+/-- Conditional specification bundling the arithmetic and analytic data expected for
+elliptic curve `389a1` under BSD; its fields are hypotheses unless proved elsewhere. -/
+structure BSD389Hypotheses where
   torsionOrder : ℕ
   torsionOrder_pos : 0 < torsionOrder
   torsionDividesMod5 : torsionOrder ∣ 9
@@ -370,17 +362,17 @@ structure BSD389Bundle where
   leadingArithmeticCoefficient : ℝ
   leading_identity : leadingAnalyticCoefficient = leadingArithmeticCoefficient
 
-theorem torsion_order_eq_one (h : BSD389Bundle) : h.torsionOrder = 1 := by
+theorem torsion_order_eq_one (h : BSD389Hypotheses) : h.torsionOrder = 1 := by
   have hg : h.torsionOrder ∣ Nat.gcd 9 16 :=
     Nat.dvd_gcd h.torsionDividesMod5 h.torsionDividesMod11
   norm_num at hg
   exact hg
 
-theorem rank_two_from_bundle (h : BSD389Bundle) :
+theorem rank_two_from_hypotheses (h : BSD389Hypotheses) :
     h.algebraicRank = 2 ∧ h.analyticRank = 2 :=
   ⟨h.algebraicRank_eq_two, h.analyticRank_eq_two⟩
 
-theorem bsd389_conditional_summary (h : BSD389Bundle) :
+theorem bsd389_conditional_summary (h : BSD389Hypotheses) :
     h.torsionOrder = 1 ∧
     h.algebraicRank = 2 ∧
     h.analyticRank = 2 ∧
@@ -406,8 +398,8 @@ section CheckAxioms
 #print axioms TwoDivision389.psi2Sq_eq_square_of_curve
 #print axioms TwoDivision389.scaled_polynomial_identity
 #print axioms TwoDivision389.shifted_polynomial_identity
-#print axioms Curve389Bridge.toCubicExplicit_P0
-#print axioms Curve389Bridge.toCubicExplicit_Q1
+#print axioms Curve389Bridge.P_image
+#print axioms Curve389Bridge.Q_image
 #print axioms BSD389Obligations.mw_mod2_eq_two_and_sha2_trivial
 #print axioms BSD389Obligations.torsion_order_eq_one
 #print axioms BSD389Obligations.bsd389_conditional_summary
