@@ -11,7 +11,7 @@ Cubic descent field `K = ℚ(β)`, `β³ = β² + 9β − 11`:
 - Defining polynomial: `f(k) = k^3 - k^2 - 9k + 11`
 - Descent map: `δ(x, y) = x − θ`, `θ = (β − 1)/2`, with `δ(P0) ≡ uP` and `δ(Q1) ≡ uQ` modulo `K×²`
 
-Every `#print axioms` target (78 of them) depends only on `propext`, `Classical.choice`, and `Quot.sound` — no `sorry`, no custom axioms.
+Every `#print axioms` target (87 of them) depends only on `propext`, `Classical.choice`, and `Quot.sound` — no `sorry`, no custom axioms.
 
 ## Status
 
@@ -27,6 +27,12 @@ Every `#print axioms` target (78 of them) depends only on `propext`, `Classical.
 | Certified regulator `Reg(P0, Q1) > 0.13` (true value `0.15246…`) | `Height389.regulator_gt` |
 | Rank-2 special-value series `4 Σ aₙ/n · G₂(2πn/√389) > 0` | `LSeries389.Lpp_pos` |
 | `E(ℚ)` is an `AddCommGroup`, isomorphic to Mathlib's `curve389.toAffine.Point` | `GroupLaw389.pt389AddEquivMathlib` |
+
+| Converse descent: `δ(P)` a square in `K` ⇒ `P ∈ 2E(ℚ)` (explicit half point) | `DescentFull389.mem_twoE_of_isSquare` |
+| Image bound ⇒ `#E(ℚ)/2E(ℚ) = 4` (no axioms; the image bound is the remaining input) | `DescentFull389.card_eq_four_of_image` |
+| Quasi-parallelogram core: `H(x(P+Q))·H(x(P−Q)) ≤ 34·H(x(P))²·H(x(Q))²` | `Bilin389.Ht_pm_le` |
+| Real period `Ω ≥ 2.82` (given the period integral is finite) | `Lead389.period_ge` |
+| Two-sided special value: `0 < L″`-series `< 2.5` | `LSeries389.Lpp_pos`, `Lead389.Lpp_lt` |
 
 `Height389.summary` bundles rank `≥ 2`, trivial torsion, and the regulator bound in one theorem.
 
@@ -64,6 +70,9 @@ Everything in the *Proved unconditionally* table depends on none of these.
   5. **2-descent** (`Descent389`) — the field `K = ℚ(β)`, `δ` multiplicative mod squares via the line identity, non-squareness in `K` by residues mod 3 / 11 plus descent on denominators (`reduced11` is a 1331-case kernel check), no rational 2-torsion by the rational root theorem, and rank `≥ 2`.
   6. **Heights** (`Height389`) — duplication bounds `H(2P) ≤ 17·H(P)⁴` and `H(P)⁴ ≤ 1728·H(2P)` from resultant certificates (`Res = 389²`), `ĥ` as a Cauchy limit, torsion triviality from a 183-case kernel check, and a `HeightPairing389` witness built from the actual canonical heights of `P0`, `Q1`, `P0 + Q1`.
   7. **Interval arithmetic** (`Ivl`) — kernel-checked rational enclosures of `exp`: Taylor bound, `2ᵏ` squaring, outward rounding, proved sound once.
+  9. **Full descent** (`DescentFull389`) — explicit halving from a square root of `x − θ`; `E(ℚ)/2E(ℚ)` finite of order `4` once `δ`'s image lies in `⟨uP, uQ⟩`.
+  10. **Bilinearity** (`Bilin389`) — `x(P+Q) + x(P−Q)` and `x(P+Q)·x(P−Q)` as rational functions of `x(P), x(Q)`, Gauss-lemma and Mahler-type height bounds.
+  11. **Leading term** (`Lead389`) — the real period `Ω` as a Lebesgue integral with a certified lower bound, and a certified upper bound on the `L″` series.
   8. **Special value** (`LSeries389`) — `G₂(x) = ∫₀^∞ t·e^{−x eᵗ} dt` with 32-tile bounds and tail estimates, `c = 2π/√389` enclosed via Mathlib's π bounds, `aₙ` for all `n` with `|aₙ| ≤ n³`, and the kernel certificate `cert_check` giving `L″` series `> 0`.
 - `lakefile.lean` & `lean-toolchain` — Lean 4 (`v4.37.0-rc2`) + Mathlib configuration.
 - `.github/workflows/lean-check.yml` — Automated `lake build BSD389A1Lean` workflow.
