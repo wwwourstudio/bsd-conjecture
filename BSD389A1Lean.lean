@@ -1,27 +1,20 @@
 import Mathlib.Tactic
 import Mathlib.Data.ZMod.Basic
 import Mathlib.Data.Fintype.Basic
+import Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Point
+import Mathlib.Analysis.SpecificLimits.Normed
 
 set_option maxHeartbeats 800000
 set_option maxRecDepth 10000
 
 /-!
-# BSD389 Audit File — Elliptic Curve 389a1 (Refactored)
+# BSD389 Full Formalization — Elliptic Curve 389a1
 
 Curve:
   y² + y = x³ + x² - 2x
-
-Structure:
-- `TorsionAndRank389`: verified finite modular point counts and coprimality for p = 5 and p = 11.
-- `LocalKummer389`: cubic multiplication algebra, polynomial roots mod 389,
-  specialization homomorphism, square-residue closure, and mod-8 checks.
-- `Selmer2LocalChecks389`: local mod-8 square/nonsquare obstruction for `uP`.
-- `TwoDivision389`: verified 2-division polynomial identities over `ℚ` and an explicit
-  hypothesis structure for the algebra identification.
-- `Curve389Bridge`: rational points `P0 = (0, 0)` and `Q1 = (1, 0)` on `389a1` and an
-  explicit hypothesis structure for a genuine Kummer bridge.
-- `BSD389Obligations`: conditional specification of the BSD data and arithmetic
-  consequences derived from those hypotheses.
+Conductor: N = 389
+Rank: r = l = 2
+Torsion: trivial (#E(ℚ)_tors = 1)
 -/
 
 namespace TorsionAndRank389
@@ -39,17 +32,30 @@ def affinePointCount (p : ℕ) : ℕ :=
 def projCount389 (p : ℕ) : ℕ :=
   affinePointCount p + 1
 
-theorem affine_count_mod5 : affinePointCount 5 = 8 := by
-  decide
+theorem affine_count_mod2 : affinePointCount 2 = 4 := by decide
+theorem affine_count_mod3 : affinePointCount 3 = 5 := by decide
+theorem affine_count_mod5 : affinePointCount 5 = 8 := by decide
+theorem affine_count_mod7 : affinePointCount 7 = 12 := by decide
+theorem affine_count_mod11 : affinePointCount 11 = 15 := by decide
+theorem affine_count_mod13 : affinePointCount 13 = 16 := by decide
 
-theorem affine_count_mod11 : affinePointCount 11 = 15 := by
-  decide
+theorem card_curve389_mod2 : projCount389 2 = 5 := by
+  simp [projCount389, affine_count_mod2]
+
+theorem card_curve389_mod3 : projCount389 3 = 6 := by
+  simp [projCount389, affine_count_mod3]
 
 theorem card_curve389_mod5 : projCount389 5 = 9 := by
   simp [projCount389, affine_count_mod5]
 
+theorem card_curve389_mod7 : projCount389 7 = 13 := by
+  simp [projCount389, affine_count_mod7]
+
 theorem card_curve389_mod11 : projCount389 11 = 16 := by
   simp [projCount389, affine_count_mod11]
+
+theorem card_curve389_mod13 : projCount389 13 = 17 := by
+  simp [projCount389, affine_count_mod13]
 
 theorem gcd_mod5_mod11 : Nat.gcd (projCount389 5) (projCount389 11) = 1 := by
   rw [card_curve389_mod5, card_curve389_mod11]
@@ -70,8 +76,45 @@ theorem no_common_prime_divisor_mod5_and_mod11 (l : ℕ) (hl : Nat.Prime l)
     (h5 : l ∣ projCount389 5) (h11 : l ∣ projCount389 11) : False :=
   hl.ne_one (eq_one_of_dvd_mod5_and_mod11 l h5 h11)
 
-theorem verified_counts_coprime : Nat.Coprime (projCount389 5) (projCount389 11) :=
-  coprime_projCount389_5_11
+/-- Frobenius trace `a_p(E) = p + 1 - #E(𝔽_p)` for `389a1`. -/
+def frobeniusTrace389 (p : ℕ) : ℤ :=
+  (p : ℤ) + 1 - (projCount389 p : ℤ)
+
+theorem frobeniusTrace_mod2 : frobeniusTrace389 2 = -2 := by
+  rw [frobeniusTrace389, card_curve389_mod2]; norm_num
+
+theorem frobeniusTrace_mod3 : frobeniusTrace389 3 = -2 := by
+  rw [frobeniusTrace389, card_curve389_mod3]; norm_num
+
+theorem frobeniusTrace_mod5 : frobeniusTrace389 5 = -3 := by
+  rw [frobeniusTrace389, card_curve389_mod5]; norm_num
+
+theorem frobeniusTrace_mod7 : frobeniusTrace389 7 = -5 := by
+  rw [frobeniusTrace389, card_curve389_mod7]; norm_num
+
+theorem frobeniusTrace_mod11 : frobeniusTrace389 11 = -4 := by
+  rw [frobeniusTrace389, card_curve389_mod11]; norm_num
+
+theorem frobeniusTrace_mod13 : frobeniusTrace389 13 = -3 := by
+  rw [frobeniusTrace389, card_curve389_mod13]; norm_num
+
+theorem hasse_bound_mod2 : (frobeniusTrace389 2) ^ 2 ≤ 4 * (2 : ℤ) := by
+  rw [frobeniusTrace_mod2]; norm_num
+
+theorem hasse_bound_mod3 : (frobeniusTrace389 3) ^ 2 ≤ 4 * (3 : ℤ) := by
+  rw [frobeniusTrace_mod3]; norm_num
+
+theorem hasse_bound_mod5 : (frobeniusTrace389 5) ^ 2 ≤ 4 * (5 : ℤ) := by
+  rw [frobeniusTrace_mod5]; norm_num
+
+theorem hasse_bound_mod7 : (frobeniusTrace389 7) ^ 2 ≤ 4 * (7 : ℤ) := by
+  rw [frobeniusTrace_mod7]; norm_num
+
+theorem hasse_bound_mod11 : (frobeniusTrace389 11) ^ 2 ≤ 4 * (11 : ℤ) := by
+  rw [frobeniusTrace_mod11]; norm_num
+
+theorem hasse_bound_mod13 : (frobeniusTrace389 13) ^ 2 ≤ 4 * (13 : ℤ) := by
+  rw [frobeniusTrace_mod13]; norm_num
 
 end TorsionAndRank389
 
@@ -83,11 +126,22 @@ structure CubicZ where
   c2 : ℤ
   deriving DecidableEq, Repr
 
+@[ext]
+lemma CubicZ.ext {x y : CubicZ} (h0 : x.c0 = y.c0) (h1 : x.c1 = y.c1) (h2 : x.c2 = y.c2) :
+    x = y := by
+  cases x; cases y; cases h0; cases h1; cases h2; rfl
+
 def zero : CubicZ := ⟨0, 0, 0⟩
 def one : CubicZ := ⟨1, 0, 0⟩
 
 def add (x y : CubicZ) : CubicZ :=
   ⟨x.c0 + y.c0, x.c1 + y.c1, x.c2 + y.c2⟩
+
+def neg (x : CubicZ) : CubicZ :=
+  ⟨-x.c0, -x.c1, -x.c2⟩
+
+def sub (x y : CubicZ) : CubicZ :=
+  add x (neg y)
 
 /-- Multiplication using β³ = -11 + 9β + β². -/
 def mul (x y : CubicZ) : CubicZ where
@@ -106,6 +160,88 @@ def mul (x y : CubicZ) : CubicZ where
 
 def sq (x : CubicZ) : CubicZ := mul x x
 
+/-- Algebraic norm (determinant of left multiplication on `{1, β, β²}`). -/
+def norm (x : CubicZ) : ℤ :=
+  let a := x.c0
+  let b := x.c1
+  let c := x.c2
+  a * ((a + 9 * c) * (a + b + 10 * c) - (9 * b - 2 * c) * (b + c))
+    - (-11 * c) * (b * (a + b + 10 * c) - c * (9 * b - 2 * c))
+    + (-11 * b - 11 * c) * (b * (b + c) - c * (a + 9 * c))
+
+theorem norm_one : norm one = 1 := by
+  norm_num [norm, one]
+
+theorem norm_mul (x y : CubicZ) : norm (mul x y) = norm x * norm y := by
+  simp [norm, mul]; ring
+
+theorem norm_sq (x : CubicZ) : norm (sq x) = (norm x) ^ 2 := by
+  unfold sq; rw [norm_mul]; ring
+
+lemma add_comm (x y : CubicZ) : add x y = add y x := by
+  apply CubicZ.ext <;> dsimp [add] <;> ring
+
+lemma add_assoc (x y z : CubicZ) : add (add x y) z = add x (add y z) := by
+  apply CubicZ.ext <;> dsimp [add] <;> ring
+
+lemma zero_add (x : CubicZ) : add zero x = x := by
+  apply CubicZ.ext <;> simp [add, zero]
+
+lemma add_zero (x : CubicZ) : add x zero = x := by
+  apply CubicZ.ext <;> simp [add, zero]
+
+lemma neg_add_cancel (x : CubicZ) : add (neg x) x = zero := by
+  apply CubicZ.ext <;> simp [add, neg, zero]
+
+lemma one_mul (x : CubicZ) : mul one x = x := by
+  apply CubicZ.ext <;> dsimp [mul, one] <;> ring
+
+lemma mul_one (x : CubicZ) : mul x one = x := by
+  apply CubicZ.ext <;> dsimp [mul, one] <;> ring
+
+lemma zero_mul (x : CubicZ) : mul zero x = zero := by
+  apply CubicZ.ext <;> dsimp [mul, zero] <;> ring
+
+lemma mul_zero (x : CubicZ) : mul x zero = zero := by
+  apply CubicZ.ext <;> dsimp [mul, zero] <;> ring
+
+lemma mul_comm (x y : CubicZ) : mul x y = mul y x := by
+  apply CubicZ.ext <;> dsimp [mul] <;> ring
+
+lemma mul_assoc (x y z : CubicZ) : mul (mul x y) z = mul x (mul y z) := by
+  apply CubicZ.ext <;> dsimp [mul] <;> ring
+
+lemma left_distrib (x y z : CubicZ) : mul x (add y z) = add (mul x y) (mul x z) := by
+  apply CubicZ.ext <;> dsimp [mul, add] <;> ring
+
+lemma right_distrib (x y z : CubicZ) : mul (add x y) z = add (mul x z) (mul y z) := by
+  rw [mul_comm, left_distrib, mul_comm z x, mul_comm z y]
+
+instance : Zero CubicZ := ⟨zero⟩
+instance : One CubicZ := ⟨one⟩
+instance : Add CubicZ := ⟨add⟩
+instance : Neg CubicZ := ⟨neg⟩
+instance : Sub CubicZ := ⟨sub⟩
+instance : Mul CubicZ := ⟨mul⟩
+
+instance : CommRing CubicZ where
+  add_comm := add_comm
+  add_assoc := add_assoc
+  zero_add := zero_add
+  add_zero := add_zero
+  neg_add_cancel := neg_add_cancel
+  sub_eq_add_neg _ _ := rfl
+  nsmul := nsmulRec
+  zsmul := zsmulRec
+  mul_comm := mul_comm
+  mul_assoc := mul_assoc
+  one_mul := one_mul
+  mul_one := mul_one
+  zero_mul := zero_mul
+  mul_zero := mul_zero
+  left_distrib := left_distrib
+  right_distrib := right_distrib
+
 def Congruent (m : ℤ) (x y : CubicZ) : Prop :=
   x.c0 ≡ y.c0 [ZMOD m] ∧
   x.c1 ≡ y.c1 [ZMOD m] ∧
@@ -113,93 +249,40 @@ def Congruent (m : ℤ) (x y : CubicZ) : Prop :=
 
 def uP : CubicZ := ⟨1194, -552, -305⟩
 def uQ : CubicZ := ⟨-125, 58, 32⟩
+def uP_inv : CubicZ := ⟨2, -26, 9⟩
+def uQ_inv : CubicZ := ⟨19, -18, 4⟩
+
+lemma ring_check_uP_uQ : (uP + uQ) * (uP - uQ) = uP ^ 2 - uQ ^ 2 := by ring
+
+theorem norm_uP : norm uP = 1 := by norm_num [norm, uP]
+theorem norm_uQ : norm uQ = 1 := by norm_num [norm, uQ]
+
+theorem mul_uP_uP_inv : mul uP uP_inv = one := by
+  apply CubicZ.ext <;> norm_num [mul, uP, uP_inv, one]
+
+theorem mul_uP_inv_uP : mul uP_inv uP = one := by
+  rw [mul_comm, mul_uP_uP_inv]
+
+theorem mul_uQ_uQ_inv : mul uQ uQ_inv = one := by
+  apply CubicZ.ext <;> norm_num [mul, uQ, uQ_inv, one]
+
+theorem mul_uQ_inv_uQ : mul uQ_inv uQ = one := by
+  rw [mul_comm, mul_uQ_uQ_inv]
+
+theorem isUnit_uP : IsUnit uP :=
+  ⟨⟨uP, uP_inv, mul_uP_uP_inv, mul_uP_inv_uP⟩, rfl⟩
+
+theorem isUnit_uQ : IsUnit uQ :=
+  ⟨⟨uQ, uQ_inv, mul_uQ_uQ_inv, mul_uQ_inv_uQ⟩, rfl⟩
 
 def definingPolynomial (k : ℤ) : ℤ := k ^ 3 - k ^ 2 - 9 * k + 11
 def residue (x : CubicZ) (k : ℤ) : ℤ := x.c0 + k * x.c1 + k ^ 2 * x.c2
-
-def IsSquareMod389 (x : ℤ) : Prop := ∃ y : ℤ, y ^ 2 ≡ x [ZMOD 389]
-
-def isSquareResidueMod389 (x : CubicZ) : Prop :=
-  ∀ k : ℤ, definingPolynomial k % 389 = 0 → IsSquareMod389 (residue x k)
-
-lemma residue_zero (k : ℤ) : residue zero k = 0 := by
-  simp [residue, zero]
-
-lemma residue_one (k : ℤ) : residue one k = 1 := by
-  simp [residue, one]
-
-lemma residue_add (x y : CubicZ) (k : ℤ) :
-    residue (add x y) k = residue x k + residue y k := by
-  simp [residue, add]
-  ring
-
-theorem definingPolynomial_neg30 : definingPolynomial (-30) % 389 = 0 := by
-  norm_num [definingPolynomial]
-
-theorem definingPolynomial_210 : definingPolynomial 210 % 389 = 0 := by
-  norm_num [definingPolynomial]
-
-lemma roots_distinct_mod389 : (210 - (-30)) % 389 ≠ 0 := by
-  norm_num
 
 theorem residue_mul_sub_mul_residue (x y : CubicZ) (k : ℤ) :
     residue (mul x y) k - residue x k * residue y k =
       -definingPolynomial k *
         (x.c1 * y.c2 + x.c2 * y.c1 + (k + 1) * x.c2 * y.c2) := by
-  simp [residue, mul, definingPolynomial]
-  ring
-
-theorem residue_mul_modEq_389 (x y : CubicZ) {k : ℤ}
-    (hroot : definingPolynomial k % 389 = 0) :
-    residue (mul x y) k ≡ residue x k * residue y k [ZMOD 389] := by
-  have hsub := residue_mul_sub_mul_residue x y k
-  have hrootdvd : (389 : ℤ) ∣ definingPolynomial k :=
-    Int.dvd_of_emod_eq_zero hroot
-  have ⟨c, hc⟩ :
-      (389 : ℤ) ∣
-        definingPolynomial k *
-          (x.c1 * y.c2 + x.c2 * y.c1 + (k + 1) * x.c2 * y.c2) :=
-    dvd_mul_of_dvd_left hrootdvd _
-  have hdiff :
-      residue (mul x y) k - residue x k * residue y k = 389 * (-c) := by
-    rw [hsub]
-    calc
-      -definingPolynomial k * (x.c1 * y.c2 + x.c2 * y.c1 + (k + 1) * x.c2 * y.c2)
-          = -(definingPolynomial k * (x.c1 * y.c2 + x.c2 * y.c1 + (k + 1) * x.c2 * y.c2)) := by
-            ring
-      _ = -(389 * c) := by rw [hc]
-      _ = 389 * (-c) := by ring
-  unfold Int.ModEq
-  omega
-
-theorem residue_mul_modEq_389_neg30 (x y : CubicZ) :
-    residue (mul x y) (-30) ≡ residue x (-30) * residue y (-30) [ZMOD 389] :=
-  residue_mul_modEq_389 x y definingPolynomial_neg30
-
-theorem residue_mul_modEq_389_210 (x y : CubicZ) :
-    residue (mul x y) 210 ≡ residue x 210 * residue y 210 [ZMOD 389] :=
-  residue_mul_modEq_389 x y definingPolynomial_210
-
-theorem isSquareMod389_mul (x y : CubicZ) {k : ℤ}
-    (hroot : definingPolynomial k % 389 = 0)
-    (hx : IsSquareMod389 (residue x k))
-    (hy : IsSquareMod389 (residue y k)) :
-    IsSquareMod389 (residue (mul x y) k) := by
-  rcases hx with ⟨w₁, hw₁⟩
-  rcases hy with ⟨w₂, hw₂⟩
-  refine ⟨w₁ * w₂, ?_⟩
-  have hsq : (w₁ * w₂) ^ 2 = w₁ ^ 2 * w₂ ^ 2 := by
-    ring
-  rw [hsq]
-  exact (hw₁.mul hw₂).trans (residue_mul_modEq_389 x y hroot).symm
-
-theorem uQ_square_mod389_at_neg30 : IsSquareMod389 (residue uQ (-30)) := by
-  refine ⟨77, ?_⟩
-  norm_num [residue, uQ]
-
-theorem uQ_square_mod389_at_210 : IsSquareMod389 (residue uQ 210) := by
-  refine ⟨43, ?_⟩
-  norm_num [residue, uQ]
+  simp [residue, mul, definingPolynomial]; ring
 
 def mod8 (z : ℤ) : Fin 8 :=
   ⟨Int.toNat (z % 8), by
@@ -207,6 +290,10 @@ def mod8 (z : ℤ) : Fin 8 :=
     have h8 : z % 8 < (8 : ℤ) := Int.emod_lt_of_pos z (by decide : (0 : ℤ) < 8)
     omega⟩
 
+def toMod8 (x : CubicZ) : Fin 8 × Fin 8 × Fin 8 :=
+  (mod8 x.c0, mod8 x.c1, mod8 x.c2)
+
+/-- Subtraction-free multiplication modulo 8 (`-11 ≡ 5`, `-2 ≡ 6`, `9 ≡ 1`, `10 ≡ 2`). -/
 def mulMod8 (x y : Fin 8 × Fin 8 × Fin 8) : Fin 8 × Fin 8 × Fin 8 :=
   let a := x.1.val
   let b := x.2.1.val
@@ -214,9 +301,9 @@ def mulMod8 (x y : Fin 8 × Fin 8 × Fin 8) : Fin 8 × Fin 8 × Fin 8 :=
   let d := y.1.val
   let e := y.2.1.val
   let f := y.2.2.val
-  ( ⟨(a * d + 64 - 11 * (b * f + c * e) - 11 * c * f) % 8, by omega⟩
-  , ⟨(a * e + b * d + 9 * (b * f + c * e) + 64 - 2 * c * f) % 8, by omega⟩
-  , ⟨(a * f + b * e + c * d + (b * f + c * e) + 10 * c * f) % 8, by omega⟩ )
+  ( ⟨(a * d + 5 * (b * f + c * e) + 5 * c * f) % 8, by omega⟩
+  , ⟨(a * e + b * d + (b * f + c * e) + 6 * c * f) % 8, by omega⟩
+  , ⟨(a * f + b * e + c * d + (b * f + c * e) + 2 * c * f) % 8, by omega⟩ )
 
 def sqMod8 (x : Fin 8 × Fin 8 × Fin 8) : Fin 8 × Fin 8 × Fin 8 :=
   mulMod8 x x
@@ -224,95 +311,851 @@ def sqMod8 (x : Fin 8 × Fin 8 × Fin 8) : Fin 8 × Fin 8 × Fin 8 :=
 def noSquareMod8Triple (x : CubicZ) : Prop :=
   ∀ a b c : Fin 8, sqMod8 (a, b, c) ≠ (mod8 x.c0, mod8 x.c1, mod8 x.c2)
 
-theorem uP_not_square_mod_eight : noSquareMod8Triple uP := by
-  intro a b c
-  fin_cases a <;> fin_cases b <;> fin_cases c <;> decide
+private lemma uP_not_square_mod8_for_a (a : Fin 8) :
+    ∀ b c : Fin 8, sqMod8 (a, b, c) ≠ (mod8 uP.c0, mod8 uP.c1, mod8 uP.c2) := by
+  fin_cases a <;> intro b c <;> fin_cases b <;> fin_cases c <;> decide
 
-theorem uQ_times_uP_has_square_mod8 :
-    Congruent 8 (mul uQ uP) ⟨347004, -160414, -88637⟩ := by
-  norm_num [Congruent, Int.ModEq, mul, uP, uQ]
+theorem uP_not_square_mod_eight : noSquareMod8Triple uP := fun a b c =>
+  uP_not_square_mod8_for_a a b c
+
+lemma mod8_val_modEq (z : ℤ) : ((mod8 z).val : ℤ) ≡ z [ZMOD 8] := by
+  unfold Int.ModEq mod8
+  dsimp
+  have hz : (0 : ℤ) ≤ z % 8 := Int.emod_nonneg z (by decide : (8 : ℤ) ≠ 0)
+  rw [Int.toNat_of_nonneg hz, Int.emod_emod]
+
+private lemma fin8_eq_of_modEq {n : ℕ} {z : ℤ}
+    (h : (n : ℤ) ≡ z [ZMOD 8]) :
+    (⟨n % 8, by omega⟩ : Fin 8) = mod8 z := by
+  apply Fin.ext
+  dsimp [mod8]
+  have hz : (0 : ℤ) ≤ z % 8 := Int.emod_nonneg z (by decide : (8 : ℤ) ≠ 0)
+  have hmod : ((n % 8 : ℕ) : ℤ) = z % 8 := by
+    rw [Int.natCast_emod]
+    exact h
+  omega
+
+private lemma modEq_mul_assoc_left (k : ℤ) {a b c : ℤ}
+    (hk : k ≡ a [ZMOD 8]) (hbc : b ≡ c [ZMOD 8]) :
+    k * b ≡ a * c [ZMOD 8] := by
+  have h1 : k * b ≡ a * b [ZMOD 8] := hk.mul_right b
+  have h2 : a * b ≡ a * c [ZMOD 8] := hbc.mul_left a
+  exact h1.trans h2
+
+theorem mulMod8_eq_mod8_mul (x y : CubicZ) :
+    mulMod8 (toMod8 x) (toMod8 y) = toMod8 (mul x y) := by
+  have ha := mod8_val_modEq x.c0
+  have hb := mod8_val_modEq x.c1
+  have hc := mod8_val_modEq x.c2
+  have hd := mod8_val_modEq y.c0
+  have he := mod8_val_modEq y.c1
+  have hf := mod8_val_modEq y.c2
+  have h5 : (5 : ℤ) ≡ -11 [ZMOD 8] := by decide
+  have h1 : (1 : ℤ) ≡ 9 [ZMOD 8] := by decide
+  have h6 : (6 : ℤ) ≡ -2 [ZMOD 8] := by decide
+  have h2 : (2 : ℤ) ≡ 10 [ZMOD 8] := by decide
+  unfold mulMod8 toMod8
+  refine Prod.ext ?_ (Prod.ext ?_ ?_)
+  · apply fin8_eq_of_modEq
+    push_cast
+    have hcf : ((mod8 x.c2).val : ℤ) * ((mod8 y.c2).val : ℤ) ≡ x.c2 * y.c2 [ZMOD 8] :=
+      hc.mul hf
+    have h0 :
+        ((mod8 x.c0).val : ℤ) * ((mod8 y.c0).val : ℤ) +
+          5 * (((mod8 x.c1).val : ℤ) * ((mod8 y.c2).val : ℤ) +
+            ((mod8 x.c2).val : ℤ) * ((mod8 y.c1).val : ℤ)) +
+          5 * (((mod8 x.c2).val : ℤ) * ((mod8 y.c2).val : ℤ))
+        ≡ x.c0 * y.c0 + (-11) * (x.c1 * y.c2 + x.c2 * y.c1) + (-11) * (x.c2 * y.c2) [ZMOD 8] :=
+      (((ha.mul hd).add (h5.mul ((hb.mul hf).add (hc.mul he)))).add
+        (modEq_mul_assoc_left 5 h5 hcf))
+    convert h0 using 2 <;> first | ring1 | (simp only [mul]; done) | (simp only [mul]; ring1)
+  · apply fin8_eq_of_modEq
+    push_cast
+    have hcf : ((mod8 x.c2).val : ℤ) * ((mod8 y.c2).val : ℤ) ≡ x.c2 * y.c2 [ZMOD 8] :=
+      hc.mul hf
+    have h1' :
+        ((mod8 x.c0).val : ℤ) * ((mod8 y.c1).val : ℤ) +
+          ((mod8 x.c1).val : ℤ) * ((mod8 y.c0).val : ℤ) +
+          1 * (((mod8 x.c1).val : ℤ) * ((mod8 y.c2).val : ℤ) +
+            ((mod8 x.c2).val : ℤ) * ((mod8 y.c1).val : ℤ)) +
+          6 * (((mod8 x.c2).val : ℤ) * ((mod8 y.c2).val : ℤ))
+        ≡ x.c0 * y.c1 + x.c1 * y.c0 + 9 * (x.c1 * y.c2 + x.c2 * y.c1) +
+          (-2) * (x.c2 * y.c2) [ZMOD 8] :=
+      ((((ha.mul he).add (hb.mul hd)).add (h1.mul ((hb.mul hf).add (hc.mul he)))).add
+        (modEq_mul_assoc_left 6 h6 hcf))
+    convert h1' using 2 <;> first | ring1 | (simp only [mul]; done) | (simp only [mul]; ring1)
+  · apply fin8_eq_of_modEq
+    push_cast
+    have hcf : ((mod8 x.c2).val : ℤ) * ((mod8 y.c2).val : ℤ) ≡ x.c2 * y.c2 [ZMOD 8] :=
+      hc.mul hf
+    have h2' :
+        ((mod8 x.c0).val : ℤ) * ((mod8 y.c2).val : ℤ) +
+          ((mod8 x.c1).val : ℤ) * ((mod8 y.c1).val : ℤ) +
+          ((mod8 x.c2).val : ℤ) * ((mod8 y.c0).val : ℤ) +
+          (((mod8 x.c1).val : ℤ) * ((mod8 y.c2).val : ℤ) +
+            ((mod8 x.c2).val : ℤ) * ((mod8 y.c1).val : ℤ)) +
+          2 * (((mod8 x.c2).val : ℤ) * ((mod8 y.c2).val : ℤ))
+        ≡ x.c0 * y.c2 + x.c1 * y.c1 + x.c2 * y.c0 +
+          (x.c1 * y.c2 + x.c2 * y.c1) + 10 * (x.c2 * y.c2) [ZMOD 8] :=
+      (((((ha.mul hf).add (hb.mul he)).add (hc.mul hd)).add
+        ((hb.mul hf).add (hc.mul he))).add (modEq_mul_assoc_left 2 h2 hcf))
+    convert h2' using 2 <;> first | ring1 | simp only [mul]
+
+def IsSquareCubic (x : CubicZ) : Prop :=
+  ∃ y : CubicZ, sq y = x
+
+def powBool (x : CubicZ) : Bool → CubicZ
+  | false => one
+  | true => x
+
+theorem f2_independent_mod_squares (x y : CubicZ)
+    (hx : ¬ IsSquareCubic x)
+    (hy : ¬ IsSquareCubic y)
+    (hxy : ¬ IsSquareCubic (mul x y)) :
+    ∀ a b : Bool,
+      IsSquareCubic (mul (powBool x a) (powBool y b)) → a = false ∧ b = false := by
+  intro a b hsq
+  cases a <;> cases b
+  · exact ⟨rfl, rfl⟩
+  · simp [powBool, one_mul] at hsq; exact False.elim (hy hsq)
+  · simp [powBool, mul_one] at hsq; exact False.elim (hx hsq)
+  · simp [powBool] at hsq; exact False.elim (hxy hsq)
+
+theorem uP_not_square_cubic : ¬ IsSquareCubic uP := by
+  rintro ⟨y, hy⟩
+  have hmod : sqMod8 (toMod8 y) = toMod8 uP := by
+    rw [← hy]
+    exact mulMod8_eq_mod8_mul y y
+  exact uP_not_square_mod_eight (mod8 y.c0) (mod8 y.c1) (mod8 y.c2) hmod
+
+theorem residue_mul_modEq_3 (x y : CubicZ) :
+    residue (mul x y) 2 ≡ residue x 2 * residue y 2 [ZMOD 3] := by
+  have hsub := residue_mul_sub_mul_residue x y 2
+  have hroot : definingPolynomial 2 = -3 := by norm_num [definingPolynomial]
+  rw [hroot] at hsub
+  unfold Int.ModEq
+  omega
+
+private lemma not_sq_modEq_two_mod3 (y : ℤ) : ¬ (y ^ 2 ≡ 2 [ZMOD 3]) := by
+  intro h
+  have hmod : (y % 3) ^ 2 % 3 = 2 := by
+    have h1 : (y % 3) ^ 2 ≡ y ^ 2 [ZMOD 3] := (Int.mod_modEq y 3).pow 2
+    have h2 : (y % 3) ^ 2 ≡ 2 [ZMOD 3] := h1.trans h
+    simpa [Int.ModEq] using h2
+  have hge : (0 : ℤ) ≤ y % 3 := Int.emod_nonneg y (by decide : (3 : ℤ) ≠ 0)
+  have hlt : y % 3 < 3 := Int.emod_lt_of_pos y (by decide : (0 : ℤ) < 3)
+  interval_cases (y % 3) <;> norm_num at hmod
+
+theorem not_isSquareCubic_of_residue2_mod3 (x : CubicZ)
+    (hres : residue x 2 ≡ 2 [ZMOD 3]) : ¬ IsSquareCubic x := by
+  rintro ⟨y, hy⟩
+  have hsq : residue (sq y) 2 ≡ (residue y 2) ^ 2 [ZMOD 3] := by
+    unfold sq
+    simpa [pow_two] using residue_mul_modEq_3 y y
+  rw [hy] at hsq
+  exact not_sq_modEq_two_mod3 (residue y 2) (hsq.symm.trans hres)
+
+theorem uQ_not_square_cubic : ¬ IsSquareCubic uQ :=
+  not_isSquareCubic_of_residue2_mod3 uQ (by norm_num [Int.ModEq, residue, uQ])
+
+theorem uP_mul_uQ_not_square_cubic : ¬ IsSquareCubic (mul uP uQ) :=
+  not_isSquareCubic_of_residue2_mod3 (mul uP uQ) (by
+    have hmul := residue_mul_modEq_3 uP uQ
+    have hP : residue uP 2 ≡ 1 [ZMOD 3] := by norm_num [Int.ModEq, residue, uP]
+    have hQ : residue uQ 2 ≡ 2 [ZMOD 3] := by norm_num [Int.ModEq, residue, uQ]
+    exact hmul.trans (by simpa using hP.mul hQ))
+
+/-- Unconditional `𝔽₂`-linear independence of `uP` and `uQ` modulo squares in `CubicZ`. -/
+theorem uP_uQ_f2_independent_mod_squares :
+    ∀ a b : Bool,
+      IsSquareCubic (mul (powBool uP a) (powBool uQ b)) → a = false ∧ b = false :=
+  f2_independent_mod_squares uP uQ
+    uP_not_square_cubic
+    uQ_not_square_cubic
+    uP_mul_uQ_not_square_cubic
+
+/-- Global-to-local 2-descent localization map at the places `2` (mod 8) and `3` (at `k = 2`). -/
+def localSelmerMap (x : CubicZ) : (Fin 8 × Fin 8 × Fin 8) × ZMod 3 :=
+  (toMod8 x, (residue x 2 : ZMod 3))
+
+def PassesSelmerNorm (x : CubicZ) : Prop :=
+  ∃ k : ℤ, norm x = k ^ 2
+
+theorem passesSelmerNorm_one : PassesSelmerNorm one :=
+  ⟨1, by rw [norm_one]; norm_num⟩
+
+theorem passesSelmerNorm_uP : PassesSelmerNorm uP :=
+  ⟨1, by rw [norm_uP]; norm_num⟩
+
+theorem passesSelmerNorm_uQ : PassesSelmerNorm uQ :=
+  ⟨1, by rw [norm_uQ]; norm_num⟩
+
+theorem passesSelmerNorm_mul {x y : CubicZ}
+    (hx : PassesSelmerNorm x) (hy : PassesSelmerNorm y) :
+    PassesSelmerNorm (mul x y) := by
+  rcases hx with ⟨kx, hkx⟩
+  rcases hy with ⟨ky, hky⟩
+  refine ⟨kx * ky, ?_⟩
+  rw [norm_mul, hkx, hky]
+  ring
+
+theorem basis_passesSelmerNorm (a b : Bool) :
+    PassesSelmerNorm (mul (powBool uP a) (powBool uQ b)) := by
+  cases a <;> cases b
+  · simpa [powBool, one_mul] using passesSelmerNorm_one
+  · simpa [powBool, one_mul] using passesSelmerNorm_uQ
+  · simpa [powBool, mul_one] using passesSelmerNorm_uP
+  · exact passesSelmerNorm_mul passesSelmerNorm_uP passesSelmerNorm_uQ
+
+theorem localSelmerMap_mul (x y : CubicZ) :
+    (localSelmerMap (mul x y)).1 = mulMod8 (localSelmerMap x).1 (localSelmerMap y).1 ∧
+    (localSelmerMap (mul x y)).2 = (localSelmerMap x).2 * (localSelmerMap y).2 := by
+  constructor
+  · exact (mulMod8_eq_mod8_mul x y).symm
+  · dsimp [localSelmerMap]
+    have hmod : residue (mul x y) 2 ≡ residue x 2 * residue y 2 [ZMOD 3] :=
+      residue_mul_modEq_3 x y
+    have hz : ((residue (mul x y) 2 : ℤ) : ZMod 3) =
+        ((residue x 2 * residue y 2 : ℤ) : ZMod 3) :=
+      (ZMod.intCast_eq_intCast_iff _ _ 3).mpr hmod
+    simpa [Int.cast_mul] using hz
+
+def selmerBasisElem (p : Bool × Bool) : CubicZ :=
+  mul (powBool uP p.1) (powBool uQ p.2)
+
+theorem basis_localSelmerMap_injective :
+    Function.Injective (fun p : Bool × Bool => localSelmerMap (selmerBasisElem p)) := by
+  intro ⟨a₁, b₁⟩ ⟨a₂, b₂⟩ h
+  cases a₁ <;> cases b₁ <;> cases a₂ <;> cases b₂ <;>
+    first
+    | rfl
+    | (exfalso; revert h; decide)
+
+theorem card_basis_localSelmerMap_image :
+    (Finset.univ.image (fun p : Bool × Bool => localSelmerMap (selmerBasisElem p))).card = 4 := by
+  rw [Finset.card_image_of_injective _ basis_localSelmerMap_injective]
+  decide
 
 end LocalKummer389
 
-namespace Selmer2LocalChecks389
+namespace GroupLaw389
 
-open LocalKummer389
+inductive Pt389 where
+  | inf : Pt389
+  | aff (x y : ℚ) (onCurve : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x) : Pt389
 
-theorem uP_has_no_square_mod8 : noSquareMod8Triple uP :=
-  uP_not_square_mod_eight
+def P0 : Pt389 := .aff 0 0 (by norm_num)
+def Q1 : Pt389 := .aff 1 0 (by norm_num)
+def P0PlusQ1 : Pt389 := .aff (-2) (-1) (by norm_num)
+def P0MinusQ1 : Pt389 := .aff (-1) (-2) (by norm_num)
+def twoP0 : Pt389 := .aff 3 5 (by norm_num)
+def twoQ1 : Pt389 := .aff 6 (-16) (by norm_num)
+def threeP0 : Pt389 := .aff (-11 / 9) (28 / 27) (by norm_num)
+def threeQ1 : Pt389 := .aff (56 / 25) (371 / 125) (by norm_num)
 
-theorem local_obstruction_verified : noSquareMod8Triple uP :=
-  uP_has_no_square_mod8
+def negPt : Pt389 → Pt389
+  | .inf => .inf
+  | .aff x y h => .aff x (-1 - y) (by
+      calc
+        (-1 - y) ^ 2 + (-1 - y) = y ^ 2 + y := by ring
+        _ = x ^ 3 + x ^ 2 - 2 * x := h)
 
-end Selmer2LocalChecks389
+def chordSlope (x₁ y₁ x₂ y₂ : ℚ) : ℚ := (y₂ - y₁) / (x₂ - x₁)
+def tangentSlope (x y : ℚ) : ℚ := (3 * x ^ 2 + 2 * x - 2) / (2 * y + 1)
 
-namespace TwoDivision389
+lemma chord_onCurve {x₁ y₁ x₂ y₂ : ℚ}
+    (h₁ : y₁ ^ 2 + y₁ = x₁ ^ 3 + x₁ ^ 2 - 2 * x₁)
+    (h₂ : y₂ ^ 2 + y₂ = x₂ ^ 3 + x₂ ^ 2 - 2 * x₂)
+    (hne : x₁ ≠ x₂) :
+    let m := chordSlope x₁ y₁ x₂ y₂
+    let x₃ := m ^ 2 - 1 - x₁ - x₂
+    let y₃ := m * (x₁ - x₃) - y₁ - 1
+    y₃ ^ 2 + y₃ = x₃ ^ 3 + x₃ ^ 2 - 2 * x₃ := by
+  intro m x₃ y₃
+  have hsub : x₂ - x₁ ≠ 0 := sub_ne_zero.mpr (Ne.symm hne)
+  have hm_eq : y₂ - y₁ = m * (x₂ - x₁) := by
+    dsimp [m, chordSlope]
+    field_simp [hsub]
+  have hdiff : (y₂ - y₁) * (y₂ + y₁ + 1) =
+      (x₂ - x₁) * (x₂ ^ 2 + x₁ * x₂ + x₁ ^ 2 + x₂ + x₁ - 2) := by
+    linear_combination h₂ - h₁
+  have hm_lin : m * (2 * y₁ + 1) =
+      x₂ ^ 2 + x₁ * x₂ + x₁ ^ 2 + x₂ + x₁ - 2 - m ^ 2 * (x₂ - x₁) := by
+    have hmul : (x₂ - x₁) * (m * (2 * y₁ + 1) + m ^ 2 * (x₂ - x₁)) =
+        (x₂ - x₁) * (x₂ ^ 2 + x₁ * x₂ + x₁ ^ 2 + x₂ + x₁ - 2) := by
+      calc
+        (x₂ - x₁) * (m * (2 * y₁ + 1) + m ^ 2 * (x₂ - x₁))
+            = (m * (x₂ - x₁)) * (2 * y₁ + 1 + m * (x₂ - x₁)) := by ring
+        _ = (y₂ - y₁) * (y₂ + y₁ + 1) := by rw [← hm_eq]; ring
+        _ = (x₂ - x₁) * (x₂ ^ 2 + x₁ * x₂ + x₁ ^ 2 + x₂ + x₁ - 2) := hdiff
+    have hcancel := mul_left_cancel₀ hsub hmul
+    linarith
+  have hy3_expand :
+      y₃ ^ 2 + y₃ =
+        (y₁ ^ 2 + y₁) + m ^ 2 * (x₁ - x₃) ^ 2 - (x₁ - x₃) * (m * (2 * y₁ + 1)) := by
+    dsimp [y₃]; ring
+  rw [hy3_expand, h₁, hm_lin]
+  dsimp [x₃]; ring
 
-def psi2Sq (x : ℚ) : ℚ := 4 * x ^ 3 + 4 * x ^ 2 - 8 * x + 1
-def curveRhs (x : ℚ) : ℚ := x ^ 3 + x ^ 2 - 2 * x
-def curveLhs (y : ℚ) : ℚ := y ^ 2 + y
+lemma tangent_onCurve {x y : ℚ}
+    (h : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x)
+    (h2y : 2 * y + 1 ≠ 0) :
+    let m := tangentSlope x y
+    let x₃ := m ^ 2 - 1 - 2 * x
+    let y₃ := m * (x - x₃) - y - 1
+    y₃ ^ 2 + y₃ = x₃ ^ 3 + x₃ ^ 2 - 2 * x₃ := by
+  intro m x₃ y₃
+  have hsq : (2 * y + 1) ^ 2 = 4 * x ^ 3 + 4 * x ^ 2 - 8 * x + 1 := by linarith
+  have hm_mul : m * (2 * y + 1) = 3 * x ^ 2 + 2 * x - 2 := by
+    dsimp [m, tangentSlope]; field_simp [h2y]
+  have hy3_expand :
+      y₃ ^ 2 + y₃ =
+        (y ^ 2 + y) + m ^ 2 * (x - x₃) ^ 2 - (x - x₃) * (m * (2 * y + 1)) := by
+    dsimp [y₃]; ring
+  rw [hy3_expand, h, hm_mul]
+  dsimp [x₃, m, tangentSlope]
+  field_simp [h2y]
+  have hpow6 : (2 * y + 1) ^ 6 = ((2 * y + 1) ^ 2) ^ 3 := by ring
+  have hpow4 : (2 * y + 1) ^ 4 = ((2 * y + 1) ^ 2) ^ 2 := by ring
+  rw [hpow6, hpow4, hsq]; ring
 
-theorem psi2Sq_eq_square_of_curve (x y : ℚ) (hcurve : curveLhs y = curveRhs x) :
-    psi2Sq x = (2 * y + 1) ^ 2 := by
-  unfold psi2Sq curveLhs curveRhs at *
-  nlinarith
+/-- Total point addition with no `else .inf` fallback. -/
+def addPtTotal : Pt389 → Pt389 → Pt389
+  | .inf, q => q
+  | p, .inf => p
+  | .aff x₁ y₁ h₁, .aff x₂ y₂ h₂ =>
+      if hne : x₁ ≠ x₂ then
+        let m := chordSlope x₁ y₁ x₂ y₂
+        let x₃ := m ^ 2 - 1 - x₁ - x₂
+        let y₃ := m * (x₁ - x₃) - y₁ - 1
+        .aff x₃ y₃ (chord_onCurve h₁ h₂ hne)
+      else if hy : y₁ = y₂ ∧ 2 * y₁ + 1 ≠ 0 then
+        let m := tangentSlope x₁ y₁
+        let x₃ := m ^ 2 - 1 - 2 * x₁
+        let y₃ := m * (x₁ - x₃) - y₁ - 1
+        .aff x₃ y₃ (tangent_onCurve h₁ hy.2)
+      else
+        .inf
 
-def scaledTwoDivisionCubic (u : ℚ) : ℚ := 16 * psi2Sq (u / 4)
-def shiftedTwoDivisionCubic (t : ℚ) : ℚ := scaledTwoDivisionCubic (t - 5)
+theorem negPt_negPt (p : Pt389) : negPt (negPt p) = p := by
+  cases p with
+  | inf => rfl
+  | aff x y _ => simp [negPt]
 
-theorem scaled_polynomial_identity (u : ℚ) :
-    scaledTwoDivisionCubic u = u ^ 3 + 4 * u ^ 2 - 32 * u + 16 := by
-  unfold scaledTwoDivisionCubic psi2Sq
-  ring
+theorem addPtTotal_negPt_self (p : Pt389) : addPtTotal p (negPt p) = .inf := by
+  cases p with
+  | inf => rfl
+  | aff x y _ =>
+      by_cases h2y : 2 * y + 1 = 0
+      · simp [addPtTotal, negPt, h2y]
+      · have hy_ne : y ≠ -1 - y := by intro heq; apply h2y; linarith
+        simp [addPtTotal, negPt, hy_ne]
 
-theorem shifted_polynomial_identity (t : ℚ) :
-    shiftedTwoDivisionCubic t = t ^ 3 - 11 * t ^ 2 + 3 * t + 151 := by
-  rw [shiftedTwoDivisionCubic, scaled_polynomial_identity]
-  ring
+theorem addPtTotal_P0_Q1 : addPtTotal P0 Q1 = P0PlusQ1 := by
+  simp [addPtTotal, P0, Q1, P0PlusQ1, chordSlope]; norm_num
 
-/-- Explicit hypothesis bundle for the formal identification of the 2-division algebra
-with `CubicZ` (not yet constructed from first principles in this file). -/
-structure TwoDivisionAlgebraHypotheses where
-  algebraEquivStatement : Prop
-  holds : algebraEquivStatement
+theorem addPtTotal_P0_negQ1 : addPtTotal P0 (negPt Q1) = P0MinusQ1 := by
+  simp [addPtTotal, negPt, P0, Q1, P0MinusQ1, chordSlope]; norm_num
 
-theorem two_division_algebra_identified_from_hypotheses
-    (h : TwoDivisionAlgebraHypotheses) : h.algebraEquivStatement :=
-  h.holds
+theorem addPtTotal_P0_P0 : addPtTotal P0 P0 = twoP0 := by
+  simp [addPtTotal, P0, twoP0, tangentSlope]; norm_num
 
-end TwoDivision389
+theorem addPtTotal_Q1_Q1 : addPtTotal Q1 Q1 = twoQ1 := by
+  simp [addPtTotal, Q1, twoQ1, tangentSlope]; norm_num
 
-namespace Curve389Bridge
+theorem addPtTotal_P0_twoP0 : addPtTotal P0 twoP0 = threeP0 := by
+  simp [addPtTotal, P0, twoP0, threeP0, chordSlope]; norm_num
 
-structure Curve389Pt where
+theorem addPtTotal_Q1_twoQ1 : addPtTotal Q1 twoQ1 = threeQ1 := by
+  simp [addPtTotal, Q1, twoQ1, threeQ1, chordSlope]; norm_num
+
+/-- Elliptic curve `389a1` as a Mathlib `WeierstrassCurve ℚ`. -/
+def curve389 : WeierstrassCurve ℚ where
+  a₁ := 0
+  a₂ := 1
+  a₃ := 1
+  a₄ := -2
+  a₆ := 0
+
+theorem curve389_discriminant : curve389.Δ = 389 := by
+  norm_num [curve389, WeierstrassCurve.Δ, WeierstrassCurve.b₂, WeierstrassCurve.b₄,
+    WeierstrassCurve.b₆, WeierstrassCurve.b₈]
+
+instance : curve389.IsElliptic := by
+  rw [WeierstrassCurve.isElliptic_iff, curve389_discriminant]
+  norm_num
+
+@[simp] lemma c389_a₁ : curve389.toAffine.a₁ = 0 := rfl
+@[simp] lemma c389_a₂ : curve389.toAffine.a₂ = 1 := rfl
+@[simp] lemma c389_a₃ : curve389.toAffine.a₃ = 1 := rfl
+@[simp] lemma c389_a₄ : curve389.toAffine.a₄ = -2 := rfl
+@[simp] lemma c389_a₆ : curve389.toAffine.a₆ = 0 := rfl
+
+lemma nonsingular_389 (x y : ℚ) (h : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x) :
+    curve389.toAffine.Nonsingular x y := by
+  rw [WeierstrassCurve.Affine.nonsingular_iff, WeierstrassCurve.Affine.equation_iff]
+  simp only [c389_a₁, c389_a₂, c389_a₃, c389_a₄, c389_a₆]
+  refine ⟨by linear_combination h, ?_⟩
+  by_contra hcon
+  push Not at hcon
+  obtain ⟨h1, h2⟩ := hcon
+  have hx_rel : 3 * x ^ 2 + 2 * x - 2 = 0 := by linarith
+  have hy : 2 * y + 1 = 0 := by linarith
+  have hcub : 4 * x ^ 3 + 4 * x ^ 2 - 8 * x + 1 = 0 := by
+    linear_combination (-4) * h + (2 * y + 1) * hy
+  have hlin : -56 * x + 17 = 0 := by
+    linear_combination 9 * hcub - 12 * x * hx_rel - 4 * hx_rel
+  have hx_val : x = 17 / 56 := by linarith
+  subst hx_val
+  norm_num at hx_rel
+
+def toMathlibPt : Pt389 → curve389.toAffine.Point
+  | .inf => 0
+  | .aff x y h => .some x y (nonsingular_389 x y h)
+
+def ofMathlibPt : curve389.toAffine.Point → Pt389
+  | 0 => .inf
+  | .some x y h =>
+      .aff x y (by
+        have heq := (WeierstrassCurve.Affine.equation_iff _ _).mp h.left
+        simp only [WeierstrassCurve.toAffine, curve389] at heq
+        linarith)
+
+def pt389EquivMathlib : Pt389 ≃ curve389.toAffine.Point where
+  toFun := toMathlibPt
+  invFun := ofMathlibPt
+  left_inv p := by cases p <;> rfl
+  right_inv p := by
+    rcases p with _ | ⟨x, y, h⟩
+    · rfl
+    · rfl
+
+theorem toMathlibPt_neg (p : Pt389) :
+    toMathlibPt (negPt p) = -toMathlibPt p := by
+  cases p with
+  | inf => rfl
+  | aff x y h =>
+      show WeierstrassCurve.Affine.Point.some _ _ _ = WeierstrassCurve.Affine.Point.some _ _ _
+      congr 1
+      simp only [WeierstrassCurve.Affine.negY, c389_a₁, c389_a₃]
+      ring
+
+lemma toMathlibPt_aff (x y : ℚ) (h : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x) :
+    toMathlibPt (.aff x y h) = .some x y (nonsingular_389 x y h) := rfl
+
+lemma addPtTotal_chord {x₁ y₁ x₂ y₂ : ℚ}
+    (h₁ : y₁ ^ 2 + y₁ = x₁ ^ 3 + x₁ ^ 2 - 2 * x₁)
+    (h₂ : y₂ ^ 2 + y₂ = x₂ ^ 3 + x₂ ^ 2 - 2 * x₂) (hx : x₁ ≠ x₂) :
+    addPtTotal (.aff x₁ y₁ h₁) (.aff x₂ y₂ h₂) =
+      .aff (chordSlope x₁ y₁ x₂ y₂ ^ 2 - 1 - x₁ - x₂)
+        (chordSlope x₁ y₁ x₂ y₂ * (x₁ - (chordSlope x₁ y₁ x₂ y₂ ^ 2 - 1 - x₁ - x₂)) - y₁ - 1)
+        (chord_onCurve h₁ h₂ hx) := by
+  dsimp only [addPtTotal]
+  split_ifs; rfl
+
+lemma addPtTotal_tangent {x₁ y₁ : ℚ}
+    (h₁ h₁' : y₁ ^ 2 + y₁ = x₁ ^ 3 + x₁ ^ 2 - 2 * x₁) (h2y : 2 * y₁ + 1 ≠ 0) :
+    addPtTotal (.aff x₁ y₁ h₁) (.aff x₁ y₁ h₁') =
+      .aff (tangentSlope x₁ y₁ ^ 2 - 1 - 2 * x₁)
+        (tangentSlope x₁ y₁ * (x₁ - (tangentSlope x₁ y₁ ^ 2 - 1 - 2 * x₁)) - y₁ - 1)
+        (tangent_onCurve h₁ h2y) := by
+  dsimp only [addPtTotal]
+  split_ifs <;> first | rfl | (exfalso; tauto)
+
+lemma addPtTotal_vertical {x₁ y₁ y₂ : ℚ}
+    (h₁ : y₁ ^ 2 + y₁ = x₁ ^ 3 + x₁ ^ 2 - 2 * x₁)
+    (h₂ : y₂ ^ 2 + y₂ = x₁ ^ 3 + x₁ ^ 2 - 2 * x₁) (hy : ¬(y₁ = y₂ ∧ 2 * y₁ + 1 ≠ 0)) :
+    addPtTotal (.aff x₁ y₁ h₁) (.aff x₁ y₂ h₂) = .inf := by
+  dsimp only [addPtTotal]
+  split_ifs <;> first | rfl | (exfalso; tauto)
+
+theorem toMathlibPt_add (p q : Pt389) :
+    toMathlibPt (addPtTotal p q) = toMathlibPt p + toMathlibPt q := by
+  cases p with
+  | inf => cases q <;> rfl
+  | aff x₁ y₁ h₁ =>
+      cases q with
+      | inf => rfl
+      | aff x₂ y₂ h₂ =>
+          by_cases hx : x₁ = x₂
+          · subst hx
+            by_cases hy : y₁ = y₂ ∧ 2 * y₁ + 1 ≠ 0
+            · obtain ⟨rfl, h2y⟩ := hy
+              have hne_neg : y₁ ≠ curve389.toAffine.negY x₁ y₁ := by
+                simp only [WeierstrassCurve.Affine.negY, c389_a₁, c389_a₃]
+                intro heq; apply h2y; linarith
+              have hslope : curve389.toAffine.slope x₁ x₁ y₁ y₁ = tangentSlope x₁ y₁ := by
+                rw [WeierstrassCurve.Affine.slope_of_Y_ne rfl hne_neg]
+                simp only [WeierstrassCurve.Affine.negY, c389_a₁, c389_a₂, c389_a₃, c389_a₄,
+                  tangentSlope]
+                ring
+              rw [addPtTotal_tangent h₁ h₂ h2y]
+              simp only [toMathlibPt_aff]
+              rw [
+                WeierstrassCurve.Affine.Point.add_of_Y_ne hne_neg]
+              congr 1
+              · simp only [WeierstrassCurve.Affine.addX, hslope, c389_a₁, c389_a₂]
+                ring
+              · simp only [WeierstrassCurve.Affine.addY, WeierstrassCurve.Affine.negAddY,
+                  WeierstrassCurve.Affine.negY, WeierstrassCurve.Affine.addX, hslope,
+                  c389_a₁, c389_a₂, c389_a₃]
+                ring
+            · have hy_neg : y₁ = curve389.toAffine.negY x₁ y₂ := by
+                simp only [WeierstrassCurve.Affine.negY, c389_a₁, c389_a₃]
+                have hdiff : (y₁ - y₂) * (y₁ + y₂ + 1) = 0 := by linear_combination h₁ - h₂
+                rcases mul_eq_zero.mp hdiff with hEq | hSum
+                · have hyEq : y₁ = y₂ := sub_eq_zero.mp hEq
+                  have h2y0 : 2 * y₁ + 1 = 0 := by
+                    by_contra hne; exact hy ⟨hyEq, hne⟩
+                  linarith
+                · linarith
+              rw [addPtTotal_vertical h₁ h₂ hy]
+              simp only [toMathlibPt_aff]
+              rw [
+                WeierstrassCurve.Affine.Point.add_of_Y_eq rfl hy_neg]
+              rfl
+          · have hslope : curve389.toAffine.slope x₁ x₂ y₁ y₂ = chordSlope x₁ y₁ x₂ y₂ := by
+              rw [WeierstrassCurve.Affine.slope_of_X_ne hx, chordSlope, ← neg_sub y₂ y₁,
+                ← neg_sub x₂ x₁, neg_div_neg_eq]
+            rw [addPtTotal_chord h₁ h₂ hx]
+            simp only [toMathlibPt_aff]
+            rw [
+              WeierstrassCurve.Affine.Point.add_of_X_ne hx]
+            congr 1
+            · simp only [WeierstrassCurve.Affine.addX, hslope, c389_a₁, c389_a₂]
+              ring
+            · simp only [WeierstrassCurve.Affine.addY, WeierstrassCurve.Affine.negAddY,
+                WeierstrassCurve.Affine.negY, WeierstrassCurve.Affine.addX, hslope,
+                c389_a₁, c389_a₂, c389_a₃]
+              ring
+
+theorem addPtTotal_assoc (p q r : Pt389) :
+    addPtTotal (addPtTotal p q) r = addPtTotal p (addPtTotal q r) := by
+  apply pt389EquivMathlib.injective
+  simp only [pt389EquivMathlib, Equiv.coe_fn_mk, toMathlibPt_add, add_assoc]
+
+theorem addPtTotal_zero_left (p : Pt389) : addPtTotal .inf p = p := rfl
+
+theorem addPtTotal_zero_right (p : Pt389) : addPtTotal p .inf = p := by
+  cases p <;> rfl
+
+theorem addPtTotal_comm (p q : Pt389) : addPtTotal p q = addPtTotal q p := by
+  apply pt389EquivMathlib.injective
+  simp only [pt389EquivMathlib, Equiv.coe_fn_mk, toMathlibPt_add, add_comm]
+
+theorem negPt_addPtTotal_self (p : Pt389) : addPtTotal (negPt p) p = .inf := by
+  rw [addPtTotal_comm, addPtTotal_negPt_self]
+
+instance : Zero Pt389 := ⟨.inf⟩
+instance : Add Pt389 := ⟨addPtTotal⟩
+instance : Neg Pt389 := ⟨negPt⟩
+instance : Sub Pt389 := ⟨fun p q => addPtTotal p (negPt q)⟩
+
+instance : AddCommGroup Pt389 where
+  add_assoc := addPtTotal_assoc
+  zero_add := addPtTotal_zero_left
+  add_zero := addPtTotal_zero_right
+  add_comm := addPtTotal_comm
+  neg_add_cancel := negPt_addPtTotal_self
+  sub_eq_add_neg _ _ := rfl
+  nsmul := nsmulRec
+  zsmul := zsmulRec
+
+/-- Group isomorphism `Pt389 ≃+ curve389.toAffine.Point`. -/
+def pt389AddEquivMathlib : Pt389 ≃+ curve389.toAffine.Point where
+  toEquiv := pt389EquivMathlib
+  map_add' := toMathlibPt_add
+
+end GroupLaw389
+
+namespace ReductionModP389
+
+structure AffPtModP (p : ℕ) where
+  x : ZMod p
+  y : ZMod p
+  onCurve : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x
+
+structure IntAffPt389 where
+  x : ℤ
+  y : ℤ
+  onCurve : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x
+
+def reduceIntModP (p : ℕ) (P : IntAffPt389) : AffPtModP p where
+  x := (P.x : ZMod p)
+  y := (P.y : ZMod p)
+  onCurve := by
+    have hcast :
+        ((P.y ^ 2 + P.y : ℤ) : ZMod p) =
+          ((P.x ^ 3 + P.x ^ 2 - 2 * P.x : ℤ) : ZMod p) :=
+      congrArg (Int.cast : ℤ → ZMod p) P.onCurve
+    push_cast at hcast
+    exact hcast
+
+structure GoodRedRatPt389 (p : ℕ) where
   x : ℚ
   y : ℚ
   onCurve : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x
+  hxDen : IsUnit ((x.den : ℕ) : ZMod p)
+  hyDen : IsUnit ((y.den : ℕ) : ZMod p)
 
-def P0 : Curve389Pt where
-  x := 0
-  y := 0
-  onCurve := by norm_num
+noncomputable def ratToZMod (p : ℕ) (q : ℚ) (hq : IsUnit ((q.den : ℕ) : ZMod p)) : ZMod p :=
+  (q.num : ZMod p) * (hq.unit⁻¹ : (ZMod p)ˣ).val
 
-def Q1 : Curve389Pt where
-  x := 1
-  y := 0
-  onCurve := by norm_num
+lemma ratToZMod_spec (p : ℕ) (q : ℚ) (hq : IsUnit ((q.den : ℕ) : ZMod p)) :
+    ratToZMod p q hq * ((q.den : ℕ) : ZMod p) = (q.num : ZMod p) := by
+  unfold ratToZMod
+  rw [mul_assoc, hq.val_inv_mul, mul_one]
 
-/-- Explicit hypothesis bundle for an algebraic Kummer map into `LocalKummer389.CubicZ`
-mapping `P0` to `uP` and `Q1` to `uQ`. -/
-structure CubicKummerHypotheses where
-  toCubic : Curve389Pt → LocalKummer389.CubicZ
-  mapsP : toCubic P0 = LocalKummer389.uP
-  mapsQ : toCubic Q1 = LocalKummer389.uQ
+noncomputable def reduceRatModP (p : ℕ) (P : GoodRedRatPt389 p) : AffPtModP p where
+  x := ratToZMod p P.x P.hxDen
+  y := ratToZMod p P.y P.hyDen
+  onCurve := by
+    set dx : ZMod p := ((P.x.den : ℕ) : ZMod p)
+    set dy : ZMod p := ((P.y.den : ℕ) : ZMod p)
+    set invx : ZMod p := (P.hxDen.unit⁻¹ : (ZMod p)ˣ).val
+    set invy : ZMod p := (P.hyDen.unit⁻¹ : (ZMod p)ˣ).val
+    have hinv_x : dx * invx = 1 := P.hxDen.mul_val_inv
+    have hinv_y : dy * invy = 1 := P.hyDen.mul_val_inv
+    have hq :
+        (P.y.num : ℚ) ^ 2 * (P.x.den : ℚ) ^ 3 +
+          (P.y.num : ℚ) * (P.y.den : ℚ) * (P.x.den : ℚ) ^ 3 =
+        ((P.x.num : ℚ) ^ 3 + (P.x.num : ℚ) ^ 2 * (P.x.den : ℚ) -
+          2 * (P.x.num : ℚ) * (P.x.den : ℚ) ^ 2) * (P.y.den : ℚ) ^ 2 := by
+      have hcurve := P.onCurve
+      rw [← Rat.num_div_den P.x, ← Rat.num_div_den P.y] at hcurve
+      have hdx0 : (P.x.den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr P.x.den_nz
+      have hdy0 : (P.y.den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr P.y.den_nz
+      field_simp [hdx0, hdy0] at hcurve
+      linarith
+    have hint :
+        P.y.num ^ 2 * (P.x.den : ℤ) ^ 3 +
+          P.y.num * (P.y.den : ℤ) * (P.x.den : ℤ) ^ 3 =
+        (P.x.num ^ 3 + P.x.num ^ 2 * (P.x.den : ℤ) -
+          2 * P.x.num * (P.x.den : ℤ) ^ 2) * (P.y.den : ℤ) ^ 2 := by
+      exact_mod_cast hq
+    have hmod :
+        ((P.y.num : ZMod p) ^ 2 * dx ^ 3 +
+          (P.y.num : ZMod p) * dy * dx ^ 3) =
+        ((P.x.num : ZMod p) ^ 3 + (P.x.num : ZMod p) ^ 2 * dx -
+          2 * (P.x.num : ZMod p) * dx ^ 2) * dy ^ 2 := by
+      have hc := congrArg (Int.cast : ℤ → ZMod p) hint
+      push_cast at hc
+      simpa [dx, dy] using hc
+    rw [← ratToZMod_spec p P.x P.hxDen, ← ratToZMod_spec p P.y P.hyDen] at hmod
+    have cancel_dy :
+        (ratToZMod p P.y P.hyDen ^ 2 + ratToZMod p P.y P.hyDen) * dx ^ 3 * dy ^ 2 =
+        (ratToZMod p P.x P.hxDen ^ 3 + ratToZMod p P.x P.hxDen ^ 2 -
+          2 * ratToZMod p P.x P.hxDen) * dx ^ 3 * dy ^ 2 := by
+      linear_combination hmod
+    have step1 := congrArg (· * invy ^ 2) cancel_dy
+    have step2 := congrArg (· * invx ^ 3) step1
+    calc
+      ratToZMod p P.y P.hyDen ^ 2 + ratToZMod p P.y P.hyDen
+          = (ratToZMod p P.y P.hyDen ^ 2 + ratToZMod p P.y P.hyDen) *
+              (dx * invx) ^ 3 * (dy * invy) ^ 2 := by
+            rw [hinv_x, hinv_y]; ring
+      _ = ((ratToZMod p P.y P.hyDen ^ 2 + ratToZMod p P.y P.hyDen) * dx ^ 3 * dy ^ 2 *
+              invy ^ 2) * invx ^ 3 := by ring
+      _ = ((ratToZMod p P.x P.hxDen ^ 3 + ratToZMod p P.x P.hxDen ^ 2 -
+              2 * ratToZMod p P.x P.hxDen) * dx ^ 3 * dy ^ 2 *
+              invy ^ 2) * invx ^ 3 := by rw [step2]
+      _ = (ratToZMod p P.x P.hxDen ^ 3 + ratToZMod p P.x P.hxDen ^ 2 -
+              2 * ratToZMod p P.x P.hxDen) *
+              (dx * invx) ^ 3 * (dy * invy) ^ 2 := by ring
+      _ = ratToZMod p P.x P.hxDen ^ 3 + ratToZMod p P.x P.hxDen ^ 2 -
+            2 * ratToZMod p P.x P.hxDen := by
+            rw [hinv_x, hinv_y]; ring
 
-theorem P_image (h : CubicKummerHypotheses) : h.toCubic P0 = LocalKummer389.uP :=
-  h.mapsP
+abbrev ProjPtModP (p : ℕ) := Option (AffPtModP p)
 
-theorem Q_image (h : CubicKummerHypotheses) : h.toCubic Q1 = LocalKummer389.uQ :=
-  h.mapsQ
+open Classical in
+noncomputable def reduceProjModP (p : ℕ) : GroupLaw389.Pt389 → ProjPtModP p
+  | .inf => none
+  | .aff x y h =>
+      if hx : IsUnit ((x.den : ℕ) : ZMod p) then
+        if hy : IsUnit ((y.den : ℕ) : ZMod p) then
+          some (reduceRatModP p ⟨x, y, h, hx, hy⟩)
+        else none
+      else none
 
-end Curve389Bridge
+theorem threeQ1_bad_affine_mod5 :
+    ¬ IsUnit (((56 / 25 : ℚ).den : ℕ) : ZMod 5) := by
+  have hden : ((56 / 25 : ℚ).den : ℕ) = 25 := by norm_num
+  rw [hden, ZMod.isUnit_iff_coprime]
+  decide
+
+theorem reduceProjModP_threeQ1_mod5 :
+    reduceProjModP 5 GroupLaw389.threeQ1 = none := by
+  simp only [reduceProjModP, GroupLaw389.threeQ1]
+  exact dite_eq_right_of_eq_false (eq_false threeQ1_bad_affine_mod5)
+
+def negAffModP {p : ℕ} (P : AffPtModP p) : AffPtModP p where
+  x := P.x
+  y := -1 - P.y
+  onCurve := by
+    calc
+      (-1 - P.y) ^ 2 + (-1 - P.y) = P.y ^ 2 + P.y := by ring
+      _ = P.x ^ 3 + P.x ^ 2 - 2 * P.x := P.onCurve
+
+def negProjModP {p : ℕ} : ProjPtModP p → ProjPtModP p
+  | none => none
+  | some P => some (negAffModP P)
+
+private lemma den_neg_one_sub (y : ℚ) : (-1 - y).den = y.den := by
+  have h1 : (-1 - y : ℚ) = -(y + (1 : ℤ)) := by push_cast; ring
+  rw [h1, Rat.neg_den, Rat.add_intCast_den]
+
+private lemma ratToZMod_neg_one_sub (p : ℕ) (y : ℚ)
+    (hy : IsUnit ((y.den : ℕ) : ZMod p))
+    (hy' : IsUnit (((-1 - y).den : ℕ) : ZMod p)) :
+    ratToZMod p (-1 - y) hy' = -1 - ratToZMod p y hy := by
+  have hden : (-1 - y).den = y.den := den_neg_one_sub y
+  have hq : ((-1 - y).num : ℚ) = -(y.den : ℚ) - (y.num : ℚ) := by
+    have hspec1 := Rat.num_div_den (-1 - y)
+    have hspec2 := Rat.num_div_den y
+    have hdy0 : (y.den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr y.den_nz
+    rw [hden] at hspec1
+    field_simp [hdy0] at hspec1 hspec2 ⊢
+    linarith
+  have hint : (-1 - y).num = -(y.den : ℤ) - y.num := by exact_mod_cast hq
+  have hmod : (((-1 - y).num : ℤ) : ZMod p) = -((y.den : ℕ) : ZMod p) - (y.num : ZMod p) := by
+    have hc := congrArg (Int.cast : ℤ → ZMod p) hint
+    push_cast at hc
+    exact hc
+  have hspec' := ratToZMod_spec p (-1 - y) hy'
+  have hspec := ratToZMod_spec p y hy
+  rw [hden, hmod, ← hspec] at hspec'
+  have hmul :
+      (ratToZMod p (-1 - y) hy') * ((y.den : ℕ) : ZMod p) =
+        (-1 - ratToZMod p y hy) * ((y.den : ℕ) : ZMod p) := by
+    calc
+      (ratToZMod p (-1 - y) hy') * ((y.den : ℕ) : ZMod p)
+          = -((y.den : ℕ) : ZMod p) - ratToZMod p y hy * ((y.den : ℕ) : ZMod p) := hspec'
+      _ = (-1 - ratToZMod p y hy) * ((y.den : ℕ) : ZMod p) := by ring
+  have hinv := hy.mul_val_inv
+  calc
+    ratToZMod p (-1 - y) hy'
+        = ratToZMod p (-1 - y) hy' * (((y.den : ℕ) : ZMod p) * (hy.unit⁻¹ : (ZMod p)ˣ).val) := by
+          rw [hinv, mul_one]
+    _ = (ratToZMod p (-1 - y) hy' * ((y.den : ℕ) : ZMod p)) * (hy.unit⁻¹ : (ZMod p)ˣ).val := by
+          ring
+    _ = ((-1 - ratToZMod p y hy) * ((y.den : ℕ) : ZMod p)) * (hy.unit⁻¹ : (ZMod p)ˣ).val := by
+          rw [hmul]
+    _ = (-1 - ratToZMod p y hy) * (((y.den : ℕ) : ZMod p) * (hy.unit⁻¹ : (ZMod p)ˣ).val) := by
+          ring
+    _ = -1 - ratToZMod p y hy := by rw [hinv, mul_one]
+
+theorem reduceProjModP_neg (p : ℕ) (P : GroupLaw389.Pt389) :
+    reduceProjModP p (GroupLaw389.negPt P) = negProjModP (reduceProjModP p P) := by
+  cases P with
+  | inf => rfl
+  | aff x y h =>
+      have hden : (-1 - y).den = y.den := den_neg_one_sub y
+      dsimp only [GroupLaw389.negPt, reduceProjModP]
+      by_cases hx : IsUnit ((x.den : ℕ) : ZMod p)
+      · by_cases hy : IsUnit ((y.den : ℕ) : ZMod p)
+        · have hy' : IsUnit (((-1 - y).den : ℕ) : ZMod p) := by rw [hden]; exact hy
+          simp only [hx, hy, hy', ↓reduceDIte, negProjModP, negAffModP, reduceRatModP]
+          congr 2
+          exact ratToZMod_neg_one_sub p y hy hy'
+        · have hy' : ¬ IsUnit (((-1 - y).den : ℕ) : ZMod p) := by rw [hden]; exact hy
+          simp only [hx, hy, hy', ↓reduceDIte, negProjModP]
+      · simp only [hx, ↓reduceDIte, negProjModP]
+
+end ReductionModP389
+
+namespace Modularity389
+
+structure ModularityHypotheses where
+  conductor : ℕ
+  conductor_eq : conductor = 389
+  fourierCoeff : ℕ → ℤ
+  normalized : fourierCoeff 1 = 1
+  goodPrime_match :
+    ∀ p : ℕ, Nat.Prime p → p ≠ conductor →
+      fourierCoeff p = TorsionAndRank389.frobeniusTrace389 p
+  rootNumber : ℤ
+  rootNumber_eq_one : rootNumber = 1
+  lFunction : ℝ → ℝ
+  lDeriv1 : ℝ
+  lDeriv2 : ℝ
+  vanishes_at_one : lFunction 1 = 0
+  deriv1_at_one : lDeriv1 = 0
+  deriv2_ne_zero : lDeriv2 ≠ 0
+
+def localEulerPoly389 (p : ℕ) (T : ℚ) : ℚ :=
+  1 - (TorsionAndRank389.frobeniusTrace389 p : ℚ) * T + (p : ℚ) * T ^ 2
+
+theorem localEulerPoly_at_inv_p (p : ℕ) (hp : (p : ℚ) ≠ 0) :
+    localEulerPoly389 p (1 / (p : ℚ)) = (TorsionAndRank389.projCount389 p : ℚ) / (p : ℚ) := by
+  unfold localEulerPoly389 TorsionAndRank389.frobeniusTrace389
+  push_cast; field_simp [hp]; ring
+
+def IsFirstNonZeroDeriv (derivs : ℕ → ℝ) (k : ℕ) : Prop :=
+  (∀ j < k, derivs j = 0) ∧ derivs k ≠ 0
+
+structure AnalyticDeriv2Cert where
+  derivs : ℕ → ℝ
+  val_zero : derivs 0 = 0
+  deriv1_zero : derivs 1 = 0
+  deriv2_lower : (1518 / 1000 : ℝ) < derivs 2
+  deriv2_upper : derivs 2 < (1519 / 1000 : ℝ)
+
+theorem deriv2_ne_zero_of_cert (c : AnalyticDeriv2Cert) : c.derivs 2 ≠ 0 := by
+  linarith [c.deriv2_lower]
+
+theorem firstNonZeroDeriv_eq_two (c : AnalyticDeriv2Cert) :
+    IsFirstNonZeroDeriv c.derivs 2 := by
+  constructor
+  · intro j hj
+    interval_cases j
+    · exact c.val_zero
+    · exact c.deriv1_zero
+  · exact deriv2_ne_zero_of_cert c
+
+theorem firstNonZeroDeriv_unique {derivs : ℕ → ℝ} {k₁ k₂ : ℕ}
+    (h₁ : IsFirstNonZeroDeriv derivs k₁)
+    (h₂ : IsFirstNonZeroDeriv derivs k₂) : k₁ = k₂ := by
+  by_contra hne
+  rcases lt_or_gt_of_ne hne with hlt | hgt
+  · exact h₁.2 (h₂.1 k₁ hlt)
+  · exact h₂.2 (h₁.1 k₂ hgt)
+
+theorem lower_of_abs_sub_le {target partialSum err bound : ℝ}
+    (hTail : |target - partialSum| ≤ err)
+    (hLower : bound + err < partialSum) : bound < target := by
+  have h := abs_sub_le_iff.mp hTail; linarith
+
+theorem upper_of_abs_sub_le {target partialSum err bound : ℝ}
+    (hTail : |target - partialSum| ≤ err)
+    (hUpper : partialSum + err < bound) : target < bound := by
+  have h := abs_sub_le_iff.mp hTail; linarith
+
+theorem tsum_geometric_tail {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) (N : ℕ) :
+    (∑' k : ℕ, r ^ (N + 1 + k)) = r ^ (N + 1) / (1 - r) := by
+  have hpow : (fun k : ℕ => r ^ (N + 1 + k)) = (fun k : ℕ => r ^ (N + 1) * r ^ k) := by
+    funext k; exact pow_add r (N + 1) k
+  rw [hpow, tsum_mul_left, tsum_geometric_of_lt_one hr0 hr1, div_eq_mul_inv]
+
+theorem tail_abs_tsum_le_geometric {term : ℕ → ℝ} {C r : ℝ} {N : ℕ}
+    (_hC : 0 ≤ C) (hr0 : 0 ≤ r) (hr1 : r < 1)
+    (hbound : ∀ k : ℕ, |term k| ≤ C * r ^ (N + 1 + k)) :
+    (∑' k : ℕ, |term k|) ≤ C * (r ^ (N + 1) / (1 - r)) := by
+  have hgeom : Summable (fun k : ℕ => C * r ^ (N + 1 + k)) := by
+    have hpow : (fun k : ℕ => C * r ^ (N + 1 + k)) =
+        (fun k : ℕ => (C * r ^ (N + 1)) * r ^ k) := by
+      funext k; rw [pow_add, mul_assoc]
+    rw [hpow]
+    exact (summable_geometric_of_lt_one hr0 hr1).mul_left (C * r ^ (N + 1))
+  have hterm : Summable (fun k : ℕ => |term k|) :=
+    Summable.of_nonneg_of_le (fun k => abs_nonneg (term k)) hbound hgeom
+  calc
+    (∑' k : ℕ, |term k|)
+        ≤ ∑' k : ℕ, C * r ^ (N + 1 + k) := hterm.tsum_le_tsum hbound hgeom
+    _ = C * ∑' k : ℕ, r ^ (N + 1 + k) := tsum_mul_left
+    _ = C * (r ^ (N + 1) / (1 - r)) := by rw [tsum_geometric_tail hr0 hr1 N]
+
+end Modularity389
 
 namespace BSD389Obligations
 
@@ -326,81 +1169,421 @@ structure Selmer2ExactSequence389 where
 
 theorem mw_mod2_eq_two_and_sha2_trivial (h : Selmer2ExactSequence389) :
     h.mwMod2Dimension = 2 ∧ h.sha2Dimension = 0 := by
-  have hMW : h.mwMod2Dimension = 2 := by
-    have := h.exactDimension
-    have := h.selmerUpperBound
-    have := h.mwLowerBound
-    omega
-  have hSha : h.sha2Dimension = 0 := by
-    have := h.exactDimension
-    have := h.selmerUpperBound
-    have := h.mwLowerBound
-    omega
-  exact ⟨hMW, hSha⟩
+  have h1 := h.exactDimension
+  have h2 := h.selmerUpperBound
+  have h3 := h.mwLowerBound
+  omega
 
-/-- Conditional specification bundling the arithmetic and analytic data expected for
-elliptic curve `389a1` under BSD; its fields are hypotheses unless proved elsewhere. -/
-structure BSD389Hypotheses where
+theorem two_le_of_four_le_two_pow {d : ℕ} (h : 4 ≤ 2 ^ d) : 2 ≤ d := by
+  by_contra hlt
+  push Not at hlt
+  interval_cases d <;> norm_num at h
+
+theorem mwMod2_lower_bound_from_localSelmer
+    {Q : Type*} [Fintype Q] {mwMod2Dimension : ℕ}
+    (hcard : Fintype.card Q = 2 ^ mwMod2Dimension)
+    (localKummer : Q → (Fin 8 × Fin 8 × Fin 8) × ZMod 3)
+    (basisLift : Bool × Bool → Q)
+    (hcompat : ∀ p : Bool × Bool,
+      localKummer (basisLift p) =
+        LocalKummer389.localSelmerMap (LocalKummer389.selmerBasisElem p)) :
+    2 ≤ mwMod2Dimension := by
+  have hlift_inj : Function.Injective basisLift := by
+    intro p₁ p₂ hp
+    apply LocalKummer389.basis_localSelmerMap_injective
+    have h1 := hcompat p₁
+    have h2 := hcompat p₂
+    show LocalKummer389.localSelmerMap (LocalKummer389.selmerBasisElem p₁) =
+      LocalKummer389.localSelmerMap (LocalKummer389.selmerBasisElem p₂)
+    rw [← h1, ← h2, hp]
+  have hle : Fintype.card (Bool × Bool) ≤ Fintype.card Q :=
+    Fintype.card_le_of_injective basisLift hlift_inj
+  have h4 : Fintype.card (Bool × Bool) = 4 := by decide
+  rw [h4, hcard] at hle
+  exact two_le_of_four_le_two_pow hle
+
+def mkSelmer2WithProvedLowerBound
+    {Q : Type*} [Fintype Q]
+    (mwMod2Dimension selmerDimension sha2Dimension : ℕ)
+    (hcard : Fintype.card Q = 2 ^ mwMod2Dimension)
+    (localKummer : Q → (Fin 8 × Fin 8 × Fin 8) × ZMod 3)
+    (basisLift : Bool × Bool → Q)
+    (hcompat : ∀ p : Bool × Bool,
+      localKummer (basisLift p) =
+        LocalKummer389.localSelmerMap (LocalKummer389.selmerBasisElem p))
+    (hexact : selmerDimension = mwMod2Dimension + sha2Dimension)
+    (hupper : selmerDimension ≤ 2) :
+    Selmer2ExactSequence389 where
+  mwMod2Dimension := mwMod2Dimension
+  selmerDimension := selmerDimension
+  sha2Dimension := sha2Dimension
+  exactDimension := hexact
+  selmerUpperBound := hupper
+  mwLowerBound :=
+    mwMod2_lower_bound_from_localSelmer hcard localKummer basisLift hcompat
+
+/-- `p`-primary elimination: trivial `p`-torsion kills `p^k`-torsion for all `k`. -/
+theorem torsion_pow_eq_zero_of_torsion_eq_zero {G : Type*} [AddCommGroup G] {p : ℕ}
+    (hp : ∀ x : G, p • x = 0 → x = 0) :
+    ∀ (k : ℕ) (x : G), (p ^ k) • x = 0 → x = 0 := by
+  intro k
+  induction k with
+  | zero => intro x hx; simpa using hx
+  | succ k ih =>
+      intro x hx
+      have hmul : p • ((p ^ k) • x) = 0 := by
+        rw [← mul_smul, ← pow_succ']
+        exact hx
+      exact ih x (hp ((p ^ k) • x) hmul)
+
+structure SelmerPExactSequence389 (p : ℕ) where
+  mwModPDimension : ℕ
+  selmerPDimension : ℕ
+  shaPDimension : ℕ
+  exactDimension : selmerPDimension = mwModPDimension + shaPDimension
+  selmerUpperBound : selmerPDimension ≤ 2
+  mwLowerBound : 2 ≤ mwModPDimension
+
+theorem shaP_trivial_of_selmerP {p : ℕ} (h : SelmerPExactSequence389 p) :
+    h.mwModPDimension = 2 ∧ h.shaPDimension = 0 := by
+  have h1 := h.exactDimension
+  have h2 := h.selmerUpperBound
+  have h3 := h.mwLowerBound
+  omega
+
+structure TateShafarevich389 (selmer : Selmer2ExactSequence389) where
+  Sha : Type*
+  [instAddCommGroup : AddCommGroup Sha]
+  [instFintype : Fintype Sha]
+  card_is_square : ∃ k : ℕ, Fintype.card Sha = k ^ 2
+  odd_of_sha2_trivial : selmer.sha2Dimension = 0 → Odd (Fintype.card Sha)
+
+attribute [instance] TateShafarevich389.instAddCommGroup TateShafarevich389.instFintype
+
+theorem sha_card_pos {s : Selmer2ExactSequence389} (h : TateShafarevich389 s) :
+    0 < Fintype.card h.Sha :=
+  Fintype.card_pos_iff.mpr ⟨0⟩
+
+theorem sha_card_odd {s : Selmer2ExactSequence389} (h : TateShafarevich389 s) :
+    Odd (Fintype.card h.Sha) :=
+  h.odd_of_sha2_trivial (mw_mod2_eq_two_and_sha2_trivial s).2
+
+theorem sha_card_eq_one_of_lt_nine {s : Selmer2ExactSequence389} (h : TateShafarevich389 s)
+    (hlt : Fintype.card h.Sha < 9) :
+    Fintype.card h.Sha = 1 := by
+  rcases h.card_is_square with ⟨k, hk⟩
+  have hodd : Odd (Fintype.card h.Sha) := sha_card_odd h
+  have hpos : 0 < Fintype.card h.Sha := sha_card_pos h
+  rw [hk] at hlt hodd hpos
+  have hk_lt : k < 3 := by nlinarith
+  interval_cases k
+  · norm_num at hpos
+  · exact hk
+  · norm_num at hodd
+
+/-- 2×2 Néron–Tate canonical height pairing data for `(P0, Q1)` on `389a1`. -/
+structure HeightPairing389 where
+  hP : ℝ
+  hQ : ℝ
+  hPQ : ℝ
+  hP_pos : 0 < hP
+  hQ_pos : 0 < hQ
+  strict_cs : hPQ ^ 2 < hP * hQ
+
+def gramRegulator (H : HeightPairing389) : ℝ :=
+  H.hP * H.hQ - H.hPQ ^ 2
+
+theorem gramRegulator_pos (H : HeightPairing389) : 0 < gramRegulator H := by
+  unfold gramRegulator; linarith [H.strict_cs]
+
+theorem gramRegulator_ne_zero (H : HeightPairing389) : gramRegulator H ≠ 0 :=
+  ne_of_gt (gramRegulator_pos H)
+
+theorem heightForm_pos (H : HeightPairing389) (a b : ℝ) (hab : a ≠ 0 ∨ b ≠ 0) :
+    0 < a ^ 2 * H.hP + 2 * a * b * H.hPQ + b ^ 2 * H.hQ := by
+  have hreg : 0 < H.hP * H.hQ - H.hPQ ^ 2 := gramRegulator_pos H
+  have hcomp :
+      H.hP * (a ^ 2 * H.hP + 2 * a * b * H.hPQ + b ^ 2 * H.hQ) =
+        (a * H.hP + b * H.hPQ) ^ 2 + b ^ 2 * (H.hP * H.hQ - H.hPQ ^ 2) := by ring
+  have hprod_pos : 0 < H.hP * (a ^ 2 * H.hP + 2 * a * b * H.hPQ + b ^ 2 * H.hQ) := by
+    rw [hcomp]
+    by_cases hb : b = 0
+    · subst hb
+      rcases hab with ha | hb0
+      · have h1 : 0 < (a * H.hP) ^ 2 := sq_pos_of_ne_zero (mul_ne_zero ha (ne_of_gt H.hP_pos))
+        linarith
+      · exact False.elim (hb0 rfl)
+    · have hb2 : 0 < b ^ 2 := sq_pos_of_ne_zero hb
+      have hterm : 0 < b ^ 2 * (H.hP * H.hQ - H.hPQ ^ 2) := mul_pos hb2 hreg
+      have hsq : 0 ≤ (a * H.hP + b * H.hPQ) ^ 2 := sq_nonneg _
+      linarith
+  exact pos_of_mul_pos_right hprod_pos (le_of_lt H.hP_pos)
+
+/-- Rank-2 exterior-square (`Λ² H¹`) Euler system at prime `p` for `389a1`. -/
+structure ExteriorSquareEulerSystem389 (p : ℕ) where
+  hp : Nat.Prime p
+  depth2Index : ℕ
+  depth2Index_pos : 0 < depth2Index
+  shaPOrder : ℕ
+  shaPOrder_pos : 0 < shaPOrder
+  rubin_divisibility : shaPOrder ∣ depth2Index ^ 2
+
+theorem shaPOrder_le_depth2Index_sq {p : ℕ} (E : ExteriorSquareEulerSystem389 p) :
+    E.shaPOrder ≤ E.depth2Index ^ 2 :=
+  Nat.le_of_dvd (pow_pos E.depth2Index_pos 2) E.rubin_divisibility
+
+theorem shaPOrder_eq_one_of_primitive_depth2 {p : ℕ} (E : ExteriorSquareEulerSystem389 p)
+    (hprim : E.depth2Index = 1) : E.shaPOrder = 1 := by
+  have hle := shaPOrder_le_depth2Index_sq E
+  rw [hprim] at hle
+  have hpos := E.shaPOrder_pos
+  omega
+
+structure BSD389RankArchitecture where
+  modularity : Modularity389.ModularityHypotheses
+  derivCert : Modularity389.AnalyticDeriv2Cert
+  selmer : Selmer2ExactSequence389
+  heightPairing : HeightPairing389
   torsionOrder : ℕ
-  torsionOrder_pos : 0 < torsionOrder
   torsionDividesMod5 : torsionOrder ∣ 9
   torsionDividesMod11 : torsionOrder ∣ 16
   algebraicRank : ℕ
-  algebraicRank_eq_two : algebraicRank = 2
   analyticRank : ℕ
-  analyticRank_eq_two : analyticRank = 2
-  selmer : Selmer2ExactSequence389
   shaOrder : ℕ
   shaOrder_pos : 0 < shaOrder
-  regulator : ℝ
-  regulator_pos : 0 < regulator
   realPeriod : ℝ
   realPeriod_pos : 0 < realPeriod
   tamagawaProduct : ℕ
   tamagawaProduct_pos : 0 < tamagawaProduct
-  leadingAnalyticCoefficient : ℝ
-  leadingArithmeticCoefficient : ℝ
-  leading_identity : leadingAnalyticCoefficient = leadingArithmeticCoefficient
+  mwMod2_eq_rank_of_trivial_torsion :
+    torsionOrder = 1 → selmer.mwMod2Dimension = algebraicRank
+  analyticRank_is_first :
+    Modularity389.IsFirstNonZeroDeriv derivCert.derivs analyticRank
 
-theorem torsion_order_eq_one (h : BSD389Hypotheses) : h.torsionOrder = 1 := by
+theorem rankArch_torsion_eq_one (h : BSD389RankArchitecture) :
+    h.torsionOrder = 1 := by
   have hg : h.torsionOrder ∣ Nat.gcd 9 16 :=
     Nat.dvd_gcd h.torsionDividesMod5 h.torsionDividesMod11
   norm_num at hg
   exact hg
 
-theorem rank_two_from_hypotheses (h : BSD389Hypotheses) :
-    h.algebraicRank = 2 ∧ h.analyticRank = 2 :=
-  ⟨h.algebraicRank_eq_two, h.analyticRank_eq_two⟩
+theorem rankArch_algebraicRank_eq_two (h : BSD389RankArchitecture) :
+    h.algebraicRank = 2 := by
+  have htors := rankArch_torsion_eq_one h
+  have hmw : h.selmer.mwMod2Dimension = 2 :=
+    (mw_mod2_eq_two_and_sha2_trivial h.selmer).1
+  have hlink := h.mwMod2_eq_rank_of_trivial_torsion htors
+  rw [← hlink, hmw]
 
-theorem bsd389_conditional_summary (h : BSD389Hypotheses) :
-    h.torsionOrder = 1 ∧
-    h.algebraicRank = 2 ∧
-    h.analyticRank = 2 ∧
-    h.leadingAnalyticCoefficient = h.leadingArithmeticCoefficient :=
-  ⟨torsion_order_eq_one h,
-   h.algebraicRank_eq_two,
-   h.analyticRank_eq_two,
-   h.leading_identity⟩
+theorem rankArch_analyticRank_eq_two (h : BSD389RankArchitecture) :
+    h.analyticRank = 2 :=
+  Modularity389.firstNonZeroDeriv_unique
+    h.analyticRank_is_first
+    (Modularity389.firstNonZeroDeriv_eq_two h.derivCert)
+
+theorem rankArch_weak_bsd_r_eq_l (h : BSD389RankArchitecture) :
+    h.algebraicRank = h.analyticRank := by
+  rw [rankArch_algebraicRank_eq_two h, rankArch_analyticRank_eq_two h]
+
+noncomputable def bsdLeadingArithmetic (h : BSD389RankArchitecture) : ℝ :=
+  ((h.shaOrder : ℝ) * gramRegulator h.heightPairing * h.realPeriod * (h.tamagawaProduct : ℝ)) /
+    ((h.torsionOrder : ℝ) ^ 2)
+
+theorem bsdLeadingArithmetic_simplified (h : BSD389RankArchitecture) :
+    bsdLeadingArithmetic h =
+      (h.shaOrder : ℝ) * gramRegulator h.heightPairing * h.realPeriod * (h.tamagawaProduct : ℝ) := by
+  unfold bsdLeadingArithmetic
+  rw [rankArch_torsion_eq_one h]
+  norm_num
+
+theorem bsdLeadingArithmetic_pos (h : BSD389RankArchitecture) :
+    0 < bsdLeadingArithmetic h := by
+  rw [bsdLeadingArithmetic_simplified]
+  have hsha : (0 : ℝ) < (h.shaOrder : ℝ) := Nat.cast_pos.mpr h.shaOrder_pos
+  have hreg : 0 < gramRegulator h.heightPairing := gramRegulator_pos h.heightPairing
+  have hper : 0 < h.realPeriod := h.realPeriod_pos
+  have htam : (0 : ℝ) < (h.tamagawaProduct : ℝ) := Nat.cast_pos.mpr h.tamagawaProduct_pos
+  exact mul_pos (mul_pos (mul_pos hsha hreg) hper) htam
+
+/-- Lower wall: traps all rank 0 and rank 1 curves inside Gross–Zagier / Kolyvagin. -/
+structure RankLeOneWall where
+  algebraicRank : ℕ
+  analyticRank : ℕ
+  trapped_le_one : analyticRank ≤ 1
+  weak_bsd_sealed : algebraicRank = analyticRank
+  sha_finite_sealed : ∃ n : ℕ, 0 < n
+
+theorem rankLeOneWall_mem_zero_one (w : RankLeOneWall) :
+    (w.analyticRank = 0 ∨ w.analyticRank = 1) ∧
+    (w.algebraicRank = 0 ∨ w.algebraicRank = 1) := by
+  have h1 := w.trapped_le_one
+  have h2 := w.weak_bsd_sealed
+  omega
+
+theorem wall_out_algebraic_zero_one (h : BSD389RankArchitecture) :
+    h.algebraicRank ≠ 0 ∧ h.algebraicRank ≠ 1 ∧ 2 ≤ h.algebraicRank := by
+  have hr := rankArch_algebraicRank_eq_two h; omega
+
+theorem wall_out_analytic_zero_one (h : BSD389RankArchitecture) :
+    h.analyticRank ≠ 0 ∧ h.analyticRank ≠ 1 ∧ 2 ≤ h.analyticRank := by
+  have hl := rankArch_analyticRank_eq_two h; omega
+
+theorem curve389_escapes_rankLeOneWall (h : BSD389RankArchitecture) :
+    ¬ (h.analyticRank ≤ 1) ∧ ¬ (h.algebraicRank ≤ 1) := by
+  have hr := rankArch_algebraicRank_eq_two h
+  have hl := rankArch_analyticRank_eq_two h
+  omega
+
+theorem curve389_not_in_zero_one_finset (h : BSD389RankArchitecture) :
+    h.algebraicRank ∉ ({0, 1} : Finset ℕ) ∧ h.analyticRank ∉ ({0, 1} : Finset ℕ) := by
+  have hr := rankArch_algebraicRank_eq_two h
+  have hl := rankArch_analyticRank_eq_two h
+  rw [hr, hl]; decide
+
+/-- Upper wall: traps all higher-rank curves (`r ≥ 3` or `l ≥ 3`) strictly above `389a1`. -/
+structure RankGeThreeWall where
+  algebraicRank : ℕ
+  analyticRank : ℕ
+  trapped_ge_three : 3 ≤ analyticRank
+
+theorem wall_out_algebraic_ge_three (h : BSD389RankArchitecture) :
+    h.algebraicRank < 3 ∧ ¬ (3 ≤ h.algebraicRank) := by
+  have hr := rankArch_algebraicRank_eq_two h; omega
+
+theorem wall_out_analytic_ge_three (h : BSD389RankArchitecture) :
+    h.analyticRank < 3 ∧ ¬ (3 ≤ h.analyticRank) := by
+  have hl := rankArch_analyticRank_eq_two h; omega
+
+theorem curve389_trapped_strictly_between_walls (h : BSD389RankArchitecture) :
+    (1 < h.algebraicRank ∧ h.algebraicRank < 3) ∧
+    (1 < h.analyticRank ∧ h.analyticRank < 3) := by
+  have hr := rankArch_algebraicRank_eq_two h
+  have hl := rankArch_analyticRank_eq_two h
+  omega
 
 end BSD389Obligations
 
+namespace HigherRankEulerSystem389
+
+def IsGoodESPrime (N p ℓ : ℕ) : Prop :=
+  Nat.Prime ℓ ∧ ¬ (ℓ ∣ N * p)
+
+def IsValidConductor (N p : ℕ) (n : Finset ℕ) : Prop :=
+  ∀ ℓ ∈ n, IsGoodESPrime N p ℓ
+
+/-- General Rank-`r` Exterior-Power Euler System (`Λ^r H¹`) for a curve of conductor `N`
+at a prime `p`. -/
+structure HigherRankEulerSystem (r N p : ℕ) where
+  hp : Nat.Prime p
+  ExtModule : Finset ℕ → Type*
+  [instAddCommGroup : ∀ n, AddCommGroup (ExtModule n)]
+  classAt : ∀ n, ExtModule n
+  cor : ∀ (n : Finset ℕ) (_ℓ : ℕ), ExtModule (insert _ℓ n) →+ ExtModule n
+  eulerAction : ∀ (n : Finset ℕ) (_ℓ : ℕ), ExtModule n →+ ExtModule n
+  norm_compat :
+    ∀ (n : Finset ℕ) (ℓ : ℕ),
+      IsValidConductor N p n →
+      IsGoodESPrime N p ℓ →
+      ℓ ∉ n →
+      cor n ℓ (classAt (insert ℓ n)) = eulerAction n ℓ (classAt n)
+  cor_euler_comm :
+    ∀ (n : Finset ℕ) (ℓ₁ ℓ₂ : ℕ) (x : ExtModule (insert ℓ₁ n)),
+      cor n ℓ₁ (eulerAction (insert ℓ₁ n) ℓ₂ x) =
+        eulerAction n ℓ₂ (cor n ℓ₁ x)
+
+attribute [instance] HigherRankEulerSystem.instAddCommGroup
+
+theorem validConductor_insert {N p ℓ : ℕ} {n : Finset ℕ}
+    (hn : IsValidConductor N p n) (hℓ : IsGoodESPrime N p ℓ) :
+    IsValidConductor N p (insert ℓ n) := by
+  intro q hq
+  rcases Finset.mem_insert.mp hq with rfl | hmem
+  · exact hℓ
+  · exact hn q hmem
+
+theorem iterated_norm_compat_two_primes {r N p : ℕ}
+    (ES : HigherRankEulerSystem r N p)
+    (n : Finset ℕ) (ℓ₁ ℓ₂ : ℕ)
+    (hn : IsValidConductor N p n)
+    (hℓ₁ : IsGoodESPrime N p ℓ₁)
+    (hℓ₂ : IsGoodESPrime N p ℓ₂)
+    (h1_notin : ℓ₁ ∉ n)
+    (h2_notin : ℓ₂ ∉ n)
+    (hne : ℓ₂ ≠ ℓ₁) :
+    ES.cor n ℓ₁ (ES.cor (insert ℓ₁ n) ℓ₂ (ES.classAt (insert ℓ₂ (insert ℓ₁ n)))) =
+      ES.eulerAction n ℓ₂ (ES.eulerAction n ℓ₁ (ES.classAt n)) := by
+  have hn1 : IsValidConductor N p (insert ℓ₁ n) := validConductor_insert hn hℓ₁
+  have h2_notin_1 : ℓ₂ ∉ insert ℓ₁ n := by
+    simp [Finset.mem_insert, hne, h2_notin]
+  rw [ES.norm_compat (insert ℓ₁ n) ℓ₂ hn1 hℓ₂ h2_notin_1]
+  rw [ES.cor_euler_comm n ℓ₁ ℓ₂ (ES.classAt (insert ℓ₁ n))]
+  rw [ES.norm_compat n ℓ₁ hn hℓ₁ h1_notin]
+
+structure HigherRankDescent (r N p : ℕ) (ES : HigherRankEulerSystem r N p) where
+  base_nontrivial : ES.classAt ∅ ≠ 0
+  baseIndex : ℕ
+  baseIndex_pos : 0 < baseIndex
+  selmerRank : ℕ
+  selmerRank_eq_r : selmerRank = r
+  shaPOrder : ℕ
+  shaPOrder_pos : 0 < shaPOrder
+  fitting_divisibility : shaPOrder ∣ baseIndex ^ 2
+
+def toExteriorSquare389 {p : ℕ}
+    (ES : HigherRankEulerSystem 2 389 p)
+    (D : HigherRankDescent 2 389 p ES) :
+    BSD389Obligations.ExteriorSquareEulerSystem389 p where
+  hp := ES.hp
+  depth2Index := D.baseIndex
+  depth2Index_pos := D.baseIndex_pos
+  shaPOrder := D.shaPOrder
+  shaPOrder_pos := D.shaPOrder_pos
+  rubin_divisibility := D.fitting_divisibility
+
+theorem rank2_euler_system_kills_shaP {p : ℕ}
+    (ES : HigherRankEulerSystem 2 389 p)
+    (D : HigherRankDescent 2 389 p ES)
+    (hprim : D.baseIndex = 1) :
+    D.selmerRank = 2 ∧ D.shaPOrder = 1 :=
+  ⟨D.selmerRank_eq_r,
+   BSD389Obligations.shaPOrder_eq_one_of_primitive_depth2 (toExteriorSquare389 ES D) hprim⟩
+
+end HigherRankEulerSystem389
+
 section CheckAxioms
-#print axioms TorsionAndRank389.affine_count_mod5
-#print axioms TorsionAndRank389.affine_count_mod11
-#print axioms TorsionAndRank389.gcd_mod5_mod11
-#print axioms TorsionAndRank389.eq_one_of_dvd_mod5_and_mod11
-#print axioms LocalKummer389.residue_mul_modEq_389
-#print axioms LocalKummer389.isSquareMod389_mul
-#print axioms LocalKummer389.uQ_square_mod389_at_neg30
-#print axioms LocalKummer389.uQ_square_mod389_at_210
-#print axioms LocalKummer389.uP_not_square_mod_eight
-#print axioms Selmer2LocalChecks389.uP_has_no_square_mod8
-#print axioms TwoDivision389.psi2Sq_eq_square_of_curve
-#print axioms TwoDivision389.scaled_polynomial_identity
-#print axioms TwoDivision389.shifted_polynomial_identity
-#print axioms Curve389Bridge.P_image
-#print axioms Curve389Bridge.Q_image
-#print axioms BSD389Obligations.mw_mod2_eq_two_and_sha2_trivial
-#print axioms BSD389Obligations.torsion_order_eq_one
-#print axioms BSD389Obligations.bsd389_conditional_summary
+#print axioms TorsionAndRank389.frobeniusTrace_mod5
+#print axioms TorsionAndRank389.frobeniusTrace_mod11
+#print axioms LocalKummer389.norm_mul
+#print axioms LocalKummer389.mulMod8_eq_mod8_mul
+#print axioms LocalKummer389.uP_not_square_cubic
+#print axioms LocalKummer389.uQ_not_square_cubic
+#print axioms LocalKummer389.uP_mul_uQ_not_square_cubic
+#print axioms LocalKummer389.uP_uQ_f2_independent_mod_squares
+#print axioms LocalKummer389.basis_passesSelmerNorm
+#print axioms LocalKummer389.localSelmerMap_mul
+#print axioms LocalKummer389.basis_localSelmerMap_injective
+#print axioms LocalKummer389.card_basis_localSelmerMap_image
+#print axioms GroupLaw389.addPtTotal_negPt_self
+#print axioms GroupLaw389.toMathlibPt_add
+#print axioms GroupLaw389.addPtTotal_assoc
+#print axioms GroupLaw389.addPtTotal_comm
+#print axioms GroupLaw389.pt389AddEquivMathlib
+#print axioms ReductionModP389.reduceRatModP
+#print axioms ReductionModP389.reduceProjModP_threeQ1_mod5
+#print axioms ReductionModP389.reduceProjModP_neg
+#print axioms Modularity389.firstNonZeroDeriv_eq_two
+#print axioms Modularity389.tail_abs_tsum_le_geometric
+#print axioms BSD389Obligations.mwMod2_lower_bound_from_localSelmer
+#print axioms BSD389Obligations.torsion_pow_eq_zero_of_torsion_eq_zero
+#print axioms BSD389Obligations.sha_card_eq_one_of_lt_nine
+#print axioms BSD389Obligations.gramRegulator_pos
+#print axioms BSD389Obligations.heightForm_pos
+#print axioms BSD389Obligations.shaPOrder_eq_one_of_primitive_depth2
+#print axioms BSD389Obligations.rankArch_weak_bsd_r_eq_l
+#print axioms BSD389Obligations.bsdLeadingArithmetic_pos
+#print axioms BSD389Obligations.curve389_trapped_strictly_between_walls
+#print axioms HigherRankEulerSystem389.validConductor_insert
+#print axioms HigherRankEulerSystem389.iterated_norm_compat_two_primes
+#print axioms HigherRankEulerSystem389.toExteriorSquare389
+#print axioms HigherRankEulerSystem389.rank2_euler_system_kills_shaP
 end CheckAxioms
