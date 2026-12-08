@@ -1,10 +1,4 @@
-import Mathlib.Tactic
-import Mathlib.Data.ZMod.Basic
-import Mathlib.Data.Fintype.Basic
-import Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Point
-import Mathlib.Analysis.SpecificLimits.Normed
-import Mathlib.LinearAlgebra.ExteriorPower.Basic
-import Mathlib.Analysis.Complex.ExponentialBounds
+import Mathlib
 
 set_option maxHeartbeats 800000
 set_option maxRecDepth 10000
@@ -3004,6 +2998,661 @@ example : (6737 / 1000000 : ℝ) ≤ Real.exp (-5) ∧ Real.exp (-5) ≤ 6738 / 
 
 end Ivl
 
+namespace LSeries389
+
+open MeasureTheory Set Real
+
+/-! ## `G₂(x) = ∫_1^∞ e^{-xy} log y dy/y = ∫_0^∞ t e^{-x eᵗ} dt` -/
+
+noncomputable def g2f (x t : ℝ) : ℝ := t * exp (-x * exp t)
+
+/-- The rank-2 weight function, in the substituted form `y = eᵗ`. -/
+noncomputable def G2 (x : ℝ) : ℝ := ∫ t in Ioi 0, g2f x t
+
+lemma g2f_cont (x : ℝ) : Continuous (g2f x) := by unfold g2f; fun_prop
+
+lemma g2f_nonneg (x : ℝ) {t : ℝ} (ht : 0 ≤ t) : 0 ≤ g2f x t := mul_nonneg ht (exp_pos _).le
+
+lemma g2f_le_dom {x t : ℝ} (hx : 0 < x) (_ht : 0 ≤ t) :
+    g2f x t ≤ 24 / x ^ 4 * exp (-3 * t) := by
+  have h1 : t ≤ exp t := by linarith [add_one_le_exp t]
+  have hy : 0 ≤ x * exp t := by positivity
+  have h2 := pow_div_factorial_le_exp _ hy 4
+  have hy4 : (x * exp t) ^ 4 ≤ 24 * exp (x * exp t) := by
+    rw [div_le_iff₀ (by positivity)] at h2; norm_num [Nat.factorial] at h2; linarith
+  have hpos : 0 < (x * exp t) ^ 4 := by positivity
+  have h3 : exp (-x * exp t) ≤ 24 / (x * exp t) ^ 4 := by
+    rw [neg_mul, exp_neg, ← one_div, div_le_div_iff₀ (exp_pos _) hpos]; linarith
+  have e : exp (-3 * t) * exp t ^ 4 = exp t := by
+    rw [← exp_natCast_mul, ← exp_add]; ring_nf
+  have e' : exp (-3 * t) = exp t / exp t ^ 4 := by
+    rw [eq_div_iff (by positivity), e]
+  calc g2f x t ≤ exp t * (24 / (x * exp t) ^ 4) :=
+        mul_le_mul h1 h3 (exp_pos _).le (exp_pos _).le
+    _ = 24 / x ^ 4 * exp (-3 * t) := by
+        rw [e', mul_pow]; field_simp
+
+lemma g2f_integrableOn {x : ℝ} (hx : 0 < x) {c : ℝ} (hc : 0 ≤ c) :
+    IntegrableOn (g2f x) (Ioi c) := by
+  have hd : IntegrableOn (fun t => 24 / x ^ 4 * exp (-3 * t)) (Ioi c) :=
+    (integrableOn_exp_mul_Ioi (by norm_num : (-3 : ℝ) < 0) c).const_mul _
+  refine Integrable.mono' hd (g2f_cont x).aestronglyMeasurable ?_
+  refine ae_restrict_of_forall_mem measurableSet_Ioi fun t ht => ?_
+  have ht0 : 0 ≤ t := hc.trans (le_of_lt ht)
+  rw [Real.norm_eq_abs, abs_of_nonneg (g2f_nonneg x ht0)]
+  exact g2f_le_dom hx ht0
+
+lemma tile_lower {x a b : ℝ} (hx : 0 < x) (ha : 0 ≤ a) (hab : a ≤ b) :
+    (b - a) * (a * exp (-x * exp b)) ≤ ∫ t in a..b, g2f x t := by
+  have := intervalIntegral.integral_mono_on hab
+    (intervalIntegrable_const (μ := volume) (c := a * exp (-x * exp b)))
+    ((g2f_cont x).intervalIntegrable a b) (fun t ht => ?_)
+  · simp at this; rw [neg_mul]; linarith
+  · unfold g2f
+    apply mul_le_mul ht.1 _ (exp_pos _).le (ha.trans ht.1)
+    apply exp_le_exp.mpr
+    have : exp t ≤ exp b := exp_le_exp.mpr ht.2
+    nlinarith
+
+lemma tile_upper {x a b : ℝ} (hx : 0 < x) (ha : 0 ≤ a) (hab : a ≤ b) :
+    ∫ t in a..b, g2f x t ≤ (b - a) * (b * exp (-x * exp a)) := by
+  have := intervalIntegral.integral_mono_on hab ((g2f_cont x).intervalIntegrable a b)
+    (intervalIntegrable_const (μ := volume) (c := b * exp (-x * exp a))) (fun t ht => ?_)
+  · simp at this; rw [neg_mul]; linarith
+  · unfold g2f
+    apply mul_le_mul ht.2 _ (exp_pos _).le (ha.trans (ht.1.trans ht.2))
+    apply exp_le_exp.mpr
+    have : exp a ≤ exp t := exp_le_exp.mpr ht.1
+    nlinarith
+
+lemma tail_upper {x T : ℝ} (hx : 0 < x) (hT : 0 ≤ T) :
+    ∫ t in Ioi T, g2f x t ≤ 24 / x ^ 4 * (exp (-3 * T) / 3) := by
+  have hd : IntegrableOn (fun t => 24 / x ^ 4 * exp (-3 * t)) (Ioi T) :=
+    (integrableOn_exp_mul_Ioi (by norm_num : (-3 : ℝ) < 0) T).const_mul _
+  calc ∫ t in Ioi T, g2f x t ≤ ∫ t in Ioi T, 24 / x ^ 4 * exp (-3 * t) :=
+        setIntegral_mono_on (g2f_integrableOn hx hT) hd measurableSet_Ioi
+          fun t ht => g2f_le_dom hx (hT.trans (le_of_lt ht))
+    _ = 24 / x ^ 4 * (exp (-3 * T) / 3) := by
+        rw [integral_const_mul, integral_exp_mul_Ioi (by norm_num)]; ring
+
+lemma tail_nonneg {x T : ℝ} (hT : 0 ≤ T) : 0 ≤ ∫ t in Ioi T, g2f x t :=
+  setIntegral_nonneg measurableSet_Ioi fun _ ht => g2f_nonneg x (hT.trans (le_of_lt ht))
+
+/-- `G₂(x) = ∑ tiles + tail` with tiles `[i/8, (i+1)/8]`, `i < 32`, tail `(4, ∞)`. -/
+lemma G2_split {x : ℝ} (hx : 0 < x) :
+    G2 x = (∑ i ∈ Finset.range 32, ∫ t in (i : ℝ) / 8..((i + 1 : ℕ) : ℝ) / 8, g2f x t)
+      + ∫ t in Ioi 4, g2f x t := by
+  have hsum := intervalIntegral.sum_integral_adjacent_intervals (μ := volume) (f := g2f x)
+    (a := fun i : ℕ => (i : ℝ) / 8) (n := 32)
+    (fun k _ => (g2f_cont x).intervalIntegrable _ _)
+  rw [hsum]
+  have := intervalIntegral.integral_interval_add_Ioi (μ := volume)
+    (g2f_integrableOn hx (le_refl 0)) (g2f_integrableOn hx (by norm_num : (0 : ℝ) ≤ 4))
+  norm_num at this ⊢
+  rw [G2, ← this]
+
+/-- `G₂` is antitone in `x`. -/
+lemma G2_anti {x₁ x₂ : ℝ} (h1 : 0 < x₁) (h12 : x₁ ≤ x₂) : G2 x₂ ≤ G2 x₁ := by
+  apply setIntegral_mono_on (g2f_integrableOn (h1.trans_le h12) le_rfl)
+    (g2f_integrableOn h1 le_rfl) measurableSet_Ioi
+  intro t ht
+  unfold g2f
+  apply mul_le_mul_of_nonneg_left _ (le_of_lt ht)
+  apply exp_le_exp.mpr
+  have := exp_pos t
+  nlinarith
+
+/-- Crude bound `G₂(x) ≤ 4 e^{-x} / x²`. -/
+lemma G2_le_crude {x : ℝ} (hx : 0 < x) : G2 x ≤ 4 * exp (-x) / x ^ 2 := by
+  have hd : IntegrableOn (fun t => 2 / x * exp (-x) * exp (-(x / 2) * t)) (Ioi 0) :=
+    (integrableOn_exp_mul_Ioi (by linarith : -(x / 2) < 0) 0).const_mul _
+  calc G2 x ≤ ∫ t in Ioi 0, 2 / x * exp (-x) * exp (-(x / 2) * t) := by
+        apply setIntegral_mono_on (g2f_integrableOn hx le_rfl) hd measurableSet_Ioi
+        intro t ht
+        have ht0 : 0 ≤ t := le_of_lt ht
+        unfold g2f
+        have e1 : exp (-x * exp t) ≤ exp (-x) * exp (-x * t) := by
+          rw [← exp_add]; apply exp_le_exp.mpr; nlinarith [add_one_le_exp t]
+        have e2 : t ≤ 2 / x * exp (x * t / 2) := by
+          rw [div_mul_eq_mul_div, le_div_iff₀ hx]
+          nlinarith [add_one_le_exp (x * t / 2)]
+        have e3 : exp (x * t / 2) * exp (-x * t) = exp (-(x / 2) * t) := by
+          rw [← exp_add]; ring_nf
+        calc t * exp (-x * exp t) ≤ (2 / x * exp (x * t / 2)) * (exp (-x) * exp (-x * t)) :=
+              mul_le_mul e2 e1 (exp_pos _).le (by positivity)
+          _ = 2 / x * exp (-x) * exp (-(x / 2) * t) := by rw [← e3]; ring
+    _ = 4 * exp (-x) / x ^ 2 := by
+        rw [integral_const_mul, integral_exp_mul_Ioi (by linarith)]
+        field_simp; simp; ring
+
+lemma G2_nonneg (x : ℝ) : 0 ≤ G2 x :=
+  setIntegral_nonneg measurableSet_Ioi fun _ ht => g2f_nonneg x (le_of_lt ht)
+
+/-! ## Rational enclosures (computed by the kernel) -/
+
+/-- Precision parameters. -/
+abbrev PD : ℕ := 1000000000000000
+
+def eLo (r : ℚ) : ℚ := if |r / 2 ^ 10| ≤ 1 then max (Ivl.expIv r 10 14 PD).1 0 else 0
+def eUp (r : ℚ) : ℚ := if |r / 2 ^ 10| ≤ 1 then (Ivl.expIv r 10 14 PD).2 else 1
+
+lemma eLo_le (r : ℚ) : ((eLo r : ℚ) : ℝ) ≤ exp r := by
+  unfold eLo; split_ifs with h
+  · rw [Rat.cast_max, Rat.cast_zero]
+    exact max_le (Ivl.expIv_sound r 10 14 PD (by norm_num) (by norm_num) h).1 (exp_pos _).le
+  · simp; exact (exp_pos _).le
+
+lemma le_eUp {r : ℚ} (hr : r ≤ 0 ∨ |r / 2 ^ 10| ≤ 1) : exp r ≤ ((eUp r : ℚ) : ℝ) := by
+  unfold eUp; split_ifs with h
+  · exact (Ivl.expIv_sound r 10 14 PD (by norm_num) (by norm_num) h).2
+  · rcases hr with hr | hr
+    · simpa using hr
+    · exact absurd hr h
+
+lemma eLo_nonneg (r : ℚ) : 0 ≤ eLo r := by
+  unfold eLo; split_ifs <;> simp
+
+/-- Lower tile sum for `G₂(x)`. -/
+def tLo (x : ℚ) : ℚ :=
+  ∑ i ∈ Finset.range 32, (1 / 8) * ((i : ℚ) / 8) * eLo (-(x * eUp (((i : ℚ) + 1) / 8)))
+
+/-- Upper tile sum plus tail for `G₂(x)`. -/
+def tHi (x : ℚ) : ℚ :=
+  (∑ i ∈ Finset.range 32, (1 / 8) * (((i : ℚ) + 1) / 8) * eUp (-(x * eLo ((i : ℚ) / 8))))
+    + 24 / x ^ 4 * (eUp (-12) / 3)
+
+lemma small_arg {i : ℕ} (hi : i < 32) (j : ℕ) (hj : j ≤ 1) :
+    |((i : ℚ) + j) / 8 / 2 ^ 10| ≤ 1 := by
+  have : (i : ℚ) ≤ 31 := by exact_mod_cast Nat.le_of_lt_succ hi
+  have : (j : ℚ) ≤ 1 := by exact_mod_cast hj
+  rw [abs_le]; constructor
+  · have : (0 : ℚ) ≤ ((i : ℚ) + j) / 8 / 2 ^ 10 := by positivity
+    linarith
+  · rw [div_div, div_le_one (by norm_num)]; linarith
+
+theorem G2_ge_tLo (x : ℚ) (hx : 0 < x) : ((tLo x : ℚ) : ℝ) ≤ G2 x := by
+  have hxR : (0 : ℝ) < x := by exact_mod_cast hx
+  rw [G2_split hxR, tLo, Rat.cast_sum]
+  refine le_add_of_le_of_nonneg (Finset.sum_le_sum fun i hi => ?_) (tail_nonneg (by norm_num))
+  have hi' := Finset.mem_range.mp hi
+  have hb := le_eUp (r := ((i : ℚ) + 1) / 8) (Or.inr (by simpa using small_arg hi' 1 le_rfl))
+  have ha0 : (0 : ℝ) ≤ (i : ℝ) / 8 := by positivity
+  have htile := tile_lower hxR ha0 (by push_cast; linarith : (i : ℝ) / 8 ≤ ((i + 1 : ℕ) : ℝ) / 8)
+  have hlo := eLo_le (-(x * eUp (((i : ℚ) + 1) / 8)))
+  push_cast at hb hlo htile ⊢
+  have hmono : exp (-(↑x * ↑(eUp ((↑i + 1) / 8)))) ≤ exp (-↑x * exp ((↑i + 1) / 8)) := by
+    apply exp_le_exp.mpr; nlinarith
+  calc 1 / 8 * (↑i / 8) * ↑(eLo (-(↑x * eUp ((↑i + 1) / 8))))
+      ≤ 1 / 8 * (↑i / 8) * exp (-↑x * exp ((↑i + 1) / 8)) := by
+        apply mul_le_mul_of_nonneg_left (hlo.trans hmono); positivity
+    _ = ((↑i + 1) / 8 - ↑i / 8) * (↑i / 8 * exp (-↑x * exp ((↑i + 1) / 8))) := by ring
+    _ ≤ _ := htile
+
+theorem G2_le_tHi (x : ℚ) (hx : 0 < x) : G2 x ≤ ((tHi x : ℚ) : ℝ) := by
+  have hxR : (0 : ℝ) < x := by exact_mod_cast hx
+  rw [G2_split hxR, tHi, Rat.cast_add, Rat.cast_sum]
+  apply add_le_add (Finset.sum_le_sum fun i hi => ?_)
+  · have ht := tail_upper hxR (by norm_num : (0 : ℝ) ≤ 4)
+    have h12 := le_eUp (r := -12) (Or.inl (by norm_num))
+    push_cast at h12 ⊢
+    calc _ ≤ 24 / (x : ℝ) ^ 4 * (exp (-3 * 4) / 3) := ht
+      _ ≤ _ := by
+        apply mul_le_mul_of_nonneg_left _ (by positivity)
+        norm_num at h12 ⊢; linarith
+  · have hi' := Finset.mem_range.mp hi
+    have ha0 : (0 : ℝ) ≤ (i : ℝ) / 8 := by positivity
+    have htile := tile_upper hxR ha0
+      (by push_cast; linarith : (i : ℝ) / 8 ≤ ((i + 1 : ℕ) : ℝ) / 8)
+    have hlo := eLo_le ((i : ℚ) / 8)
+    have hnn : (0 : ℝ) ≤ ((eLo ((i : ℚ) / 8) : ℚ) : ℝ) := by exact_mod_cast eLo_nonneg _
+    have hup := le_eUp (r := -(x * eLo ((i : ℚ) / 8)))
+      (Or.inl (by have := eLo_nonneg ((i : ℚ) / 8); nlinarith))
+    push_cast at hlo hup htile hnn ⊢
+    have hmono : exp (-↑x * exp (↑i / 8)) ≤ exp (-(↑x * ↑(eLo (↑i / 8)))) := by
+      apply exp_le_exp.mpr; nlinarith
+    calc _ ≤ ((↑i + 1) / 8 - ↑i / 8) * ((↑i + 1) / 8 * exp (-↑x * exp (↑i / 8))) := htile
+      _ = 1 / 8 * ((↑i + 1) / 8) * exp (-↑x * exp (↑i / 8)) := by ring
+      _ ≤ _ := by apply mul_le_mul_of_nonneg_left (hmono.trans hup); positivity
+
+/-! ## `c = 2π/√389` -/
+
+noncomputable def cc : ℝ := 2 * π / √389
+
+def cLo : ℚ := 2 * (3141592 / 1000000) / (197231 / 10000)
+def cHi : ℚ := 2 * (3141593 / 1000000) / (19723 / 1000)
+
+lemma sqrt389_bounds : (19723 / 1000 : ℝ) ≤ √389 ∧ √389 ≤ 197231 / 10000 := by
+  constructor
+  · rw [show (19723 / 1000 : ℝ) = √((19723 / 1000) ^ 2) by rw [Real.sqrt_sq (by norm_num)]]
+    exact Real.sqrt_le_sqrt (by norm_num)
+  · rw [show (197231 / 10000 : ℝ) = √((197231 / 10000) ^ 2) by rw [Real.sqrt_sq (by norm_num)]]
+    exact Real.sqrt_le_sqrt (by norm_num)
+
+lemma cc_bounds : ((cLo : ℚ) : ℝ) ≤ cc ∧ cc ≤ ((cHi : ℚ) : ℝ) := by
+  obtain ⟨s1, s2⟩ := sqrt389_bounds
+  have p1 := Real.pi_gt_d6
+  have p2 := Real.pi_lt_d6
+  have hs : 0 < √389 := by positivity
+  unfold cc cLo cHi; push_cast
+  constructor
+  · rw [div_le_div_iff₀ (by norm_num) hs]; nlinarith
+  · rw [div_le_div_iff₀ hs (by norm_num)]; nlinarith
+
+lemma cc_pos : 0 < cc := by unfold cc; positivity
+
+lemma cLo_pos : (0 : ℚ) < cLo := by unfold cLo; norm_num
+
+/-! ## Dirichlet coefficients `aₙ` of `389a1` -/
+
+def ap (p : ℕ) : ℤ := TorsionAndRank389.frobeniusTrace389 p
+
+/-- `a_{p^k}`: Hecke recursion at good `p`, `a_p^k` at the bad prime `389`. -/
+def apk (p : ℕ) : ℕ → ℤ
+  | 0 => 1
+  | 1 => ap p
+  | k + 2 => ap p * apk p (k + 1) - (if p = 389 then 0 else (p : ℤ)) * apk p k
+
+/-- Strip the `p`-part: returns `(k, m)` with `p^k * m = n`. -/
+def stripP (p : ℕ) : ℕ → ℕ → ℕ × ℕ
+  | 0, n => (0, n)
+  | f + 1, n => if 1 < p ∧ 0 < n ∧ n % p = 0 then
+      ((stripP p f (n / p)).1 + 1, (stripP p f (n / p)).2) else (0, n)
+
+/-- Least divisor `≥ 2` (structural, kernel-computable). -/
+def mf (n : ℕ) : ℕ := ((List.range (n + 1)).find? (fun d => 2 ≤ d ∧ n % d = 0)).getD n
+
+def aux : ℕ → ℕ → ℤ
+  | 0, _ => 1
+  | f + 1, n => if n ≤ 1 then 1 else
+      apk (mf n) (stripP (mf n) n n).1 * aux f (stripP (mf n) n n).2
+
+/-- `aₙ` for `389a1` (multiplicative, from point counts). -/
+def aN (n : ℕ) : ℤ := aux n n
+
+lemma stripP_spec (p : ℕ) : ∀ f n, p ^ (stripP p f n).1 * (stripP p f n).2 = n := by
+  intro f
+  induction f with
+  | zero => intro n; simp [stripP]
+  | succ f ih =>
+      intro n
+      unfold stripP
+      split_ifs with h
+      · obtain ⟨_, _, h3⟩ := h
+        have := ih (n / p)
+        rw [pow_succ, mul_assoc, mul_comm p, ← mul_assoc, this]
+        exact Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero h3)
+      · simp
+
+lemma mf_ge_two {n : ℕ} (hn : 2 ≤ n) : 2 ≤ mf n := by
+  unfold mf
+  cases h : (List.range (n + 1)).find? (fun d => 2 ≤ d ∧ n % d = 0) with
+  | none => simpa using hn
+  | some d =>
+      have := List.find?_some h
+      simp at this; simpa using this.1
+
+lemma affinePointCount_le (p : ℕ) : TorsionAndRank389.affinePointCount p ≤ p * p := by
+  unfold TorsionAndRank389.affinePointCount TorsionAndRank389.affinePoints
+  calc _ ≤ (Finset.univ : Finset (Fin p × Fin p)).card := Finset.card_filter_le _ _
+    _ = p * p := by simp
+
+lemma abs_ap_le (p : ℕ) : |ap p| ≤ (p : ℤ) ^ 2 := by
+  have h := affinePointCount_le p
+  have hp : (0 : ℤ) ≤ p := by positivity
+  unfold ap TorsionAndRank389.frobeniusTrace389 TorsionAndRank389.projCount389
+  push_cast
+  have : ((TorsionAndRank389.affinePointCount p : ℕ) : ℤ) ≤ (p : ℤ) * p := by exact_mod_cast h
+  rw [abs_le]; constructor <;> nlinarith
+
+lemma abs_apk_le {p : ℕ} (hp : 2 ≤ p) : ∀ k, |apk p k| ≤ ((p : ℤ) ^ 3) ^ k := by
+  have hp' : (2 : ℤ) ≤ p := by exact_mod_cast hp
+  have ha := abs_ap_le p
+  intro k
+  induction k using Nat.strong_induction_on with
+  | _ k ih =>
+  match k with
+  | 0 => simp [apk]
+  | 1 => simp only [apk, pow_one]; nlinarith
+  | k + 2 =>
+      have h1 := ih (k + 1) (by omega)
+      have h0 := ih k (by omega)
+      have hB : (0 : ℤ) ≤ ((p : ℤ) ^ 3) ^ k := by positivity
+      have hc : |(if p = 389 then 0 else (p : ℤ))| ≤ p := by
+        split_ifs <;> simp
+      simp only [apk]
+      calc |ap p * apk p (k + 1) - (if p = 389 then 0 else (p : ℤ)) * apk p k|
+          ≤ |ap p| * |apk p (k + 1)| + |(if p = 389 then 0 else (p : ℤ))| * |apk p k| := by
+            rw [← abs_mul, ← abs_mul]; exact abs_sub _ _
+        _ ≤ (p : ℤ) ^ 2 * ((p : ℤ) ^ 3) ^ (k + 1) + p * ((p : ℤ) ^ 3) ^ k := by
+            gcongr
+        _ ≤ ((p : ℤ) ^ 3) ^ (k + 2) := by
+            have a1 : (p : ℤ) ≤ (p : ℤ) ^ 5 := le_self_pow₀ (by linarith) (by norm_num)
+            have a2 : (p : ℤ) ^ 5 * 1 ≤ (p : ℤ) ^ 5 * ((p : ℤ) - 1) :=
+              mul_le_mul_of_nonneg_left (by linarith) (by positivity)
+            have hq : (p : ℤ) ^ 2 * (p : ℤ) ^ 3 + p ≤ (p : ℤ) ^ 3 * (p : ℤ) ^ 3 := by
+              ring_nf; ring_nf at a2; linarith
+            calc (p : ℤ) ^ 2 * ((p : ℤ) ^ 3) ^ (k + 1) + p * ((p : ℤ) ^ 3) ^ k
+                = ((p : ℤ) ^ 3) ^ k * ((p : ℤ) ^ 2 * (p : ℤ) ^ 3 + p) := by ring
+              _ ≤ ((p : ℤ) ^ 3) ^ k * ((p : ℤ) ^ 3 * (p : ℤ) ^ 3) :=
+                  mul_le_mul_of_nonneg_left hq hB
+              _ = ((p : ℤ) ^ 3) ^ (k + 2) := by ring
+
+lemma abs_aux_le : ∀ f n, 1 ≤ n → |aux f n| ≤ (n : ℤ) ^ 3 := by
+  intro f
+  induction f with
+  | zero => intro n hn; simp [aux]; exact_mod_cast Nat.one_le_pow _ _ hn
+  | succ f ih =>
+      intro n hn
+      unfold aux
+      split_ifs with h
+      · simp; exact_mod_cast Nat.one_le_pow _ _ hn
+      · have hn2 : 2 ≤ n := by omega
+        have hp := mf_ge_two hn2
+        have hs := stripP_spec (mf n) n n
+        set k := (stripP (mf n) n n).1
+        set m := (stripP (mf n) n n).2
+        have hm : 1 ≤ m := by
+          rcases Nat.eq_zero_or_pos m with h0 | h0
+          · rw [h0, mul_zero] at hs; omega
+          · exact h0
+        have h1 := abs_apk_le hp k
+        have h2 := ih m hm
+        rw [abs_mul]
+        calc |apk (mf n) k| * |aux f m| ≤ ((mf n : ℤ) ^ 3) ^ k * (m : ℤ) ^ 3 :=
+              mul_le_mul h1 h2 (abs_nonneg _) (by positivity)
+          _ = ((((mf n) ^ k * m : ℕ) : ℤ)) ^ 3 := by push_cast; ring
+          _ = (n : ℤ) ^ 3 := by rw [hs]
+
+/-- `|aₙ| ≤ n³` for all `n ≥ 1`. -/
+theorem abs_aN_le {n : ℕ} (hn : 1 ≤ n) : |aN n| ≤ (n : ℤ) ^ 3 := abs_aux_le n n hn
+
+/-! ## The series `S = 4 ∑ aₙ/n · G₂(2πn/√389)` and its certified positivity -/
+
+noncomputable def term (m : ℕ) : ℝ := (aN m : ℝ) / m * G2 (cc * m)
+
+/-- `L''(E,1)` as given by the rank-2 special-value series. -/
+noncomputable def Lpp : ℝ := 4 * ∑' n : ℕ, term (n + 1)
+
+lemma abs_term_crude {m : ℕ} (hm : 1 ≤ m) :
+    |term m| ≤ |(aN m : ℝ)| / m * (4 * exp (-(cc * m)) / (cc * m) ^ 2) := by
+  have hmR : (0 : ℝ) < m := by exact_mod_cast hm
+  have hx : 0 < cc * m := mul_pos cc_pos hmR
+  unfold term
+  rw [abs_mul, abs_div, abs_of_pos hmR, abs_of_nonneg (G2_nonneg _)]
+  exact mul_le_mul_of_nonneg_left (G2_le_crude hx) (by positivity)
+
+lemma abs_term_le {m : ℕ} (hm : 1 ≤ m) : |term m| ≤ 4 / cc ^ 2 * exp (-cc) ^ m := by
+  have hmR : (0 : ℝ) < m := by exact_mod_cast hm
+  have hA : |(aN m : ℝ)| ≤ (m : ℝ) ^ 3 := by exact_mod_cast abs_aN_le hm
+  have hc := cc_pos
+  have e : exp (-cc) ^ m = exp (-(cc * m)) := by
+    rw [← exp_natCast_mul]; ring_nf
+  calc |term m| ≤ |(aN m : ℝ)| / m * (4 * exp (-(cc * m)) / (cc * m) ^ 2) := abs_term_crude hm
+    _ ≤ (m : ℝ) ^ 3 / m * (4 * exp (-(cc * m)) / (cc * m) ^ 2) := by gcongr
+    _ = 4 / cc ^ 2 * exp (-cc) ^ m := by rw [e]; field_simp
+
+lemma exp_neg_cc_lt_one : exp (-cc) < 1 := by
+  have := cc_pos
+  calc exp (-cc) < exp 0 := exp_lt_exp.mpr (by linarith)
+    _ = 1 := exp_zero
+
+lemma summable_term : Summable (fun n : ℕ => term (n + 1)) := by
+  have hg : Summable (fun n : ℕ => 4 / cc ^ 2 * exp (-cc) ^ (n + 1)) := by
+    apply Summable.mul_left
+    simpa [pow_succ] using
+      (summable_geometric_of_lt_one (exp_pos _).le exp_neg_cc_lt_one).mul_right (exp (-cc))
+  refine Summable.of_norm_bounded hg fun n => ?_
+  rw [Real.norm_eq_abs]; exact abs_term_le (by omega)
+
+/-- Real tail bound. -/
+lemma tail_ge :
+    -(4 / cc ^ 2 * (exp (-cc) ^ 31 / (1 - exp (-cc)))) ≤ ∑' n : ℕ, term (n + 31) := by
+  set r := exp (-cc)
+  have hr0 : 0 ≤ r := (exp_pos _).le
+  have hr1 : r < 1 := exp_neg_cc_lt_one
+  have hs : Summable (fun n : ℕ => term (n + 31)) := by
+    have := (summable_nat_add_iff 30).mpr summable_term
+    simpa [add_assoc] using this
+  have hg : Summable (fun n : ℕ => -(4 / cc ^ 2 * r ^ (n + 31))) := by
+    apply Summable.neg; apply Summable.mul_left
+    simpa [pow_add] using (summable_geometric_of_lt_one hr0 hr1).mul_right (r ^ 31)
+  have hle : ∀ n : ℕ, -(4 / cc ^ 2 * r ^ (n + 31)) ≤ term (n + 31) := fun n =>
+    neg_le_of_abs_le (abs_term_le (by omega))
+  calc -(4 / cc ^ 2 * (r ^ 31 / (1 - r))) = ∑' n : ℕ, -(4 / cc ^ 2 * r ^ (n + 31)) := by
+        rw [tsum_neg, tsum_mul_left]
+        congr 2
+        simp_rw [pow_add]
+        rw [tsum_mul_right, tsum_geometric_of_lt_one hr0 hr1]; ring
+    _ ≤ _ := hg.tsum_le_tsum hle hs
+
+/-- Rational lower bound for `term m`. -/
+def termLoQ (m : ℕ) : ℚ :=
+  if m ≤ 8 then
+    (if 0 ≤ aN m then (aN m : ℚ) / m * tLo (cHi * m) else (aN m : ℚ) / m * tHi (cLo * m))
+  else -(|(aN m : ℚ)| / m * (4 * eUp (-(cLo * m)) / (cLo * m) ^ 2))
+
+lemma crude_lower {m : ℕ} (hm : 1 ≤ m) :
+    -(((|(aN m : ℚ)| / m * (4 * eUp (-(cLo * m)) / (cLo * m) ^ 2) : ℚ)) : ℝ) ≤ term m := by
+  have hmR : (0 : ℝ) < m := by exact_mod_cast hm
+  obtain ⟨c1, _⟩ := cc_bounds
+  have hcl : (0 : ℝ) < (cLo : ℝ) := by exact_mod_cast cLo_pos
+  have hu := le_eUp (r := -(cLo * m)) (Or.inl (by
+    have h1 := cLo_pos; have h2 : (0 : ℚ) ≤ m := by positivity
+    have := mul_nonneg h1.le h2; linarith))
+  have hu0 : (0 : ℝ) ≤ ((eUp (-(cLo * m)) : ℚ) : ℝ) := (exp_pos _).le.trans hu
+  push_cast at hu hu0 ⊢
+  have he : exp (-(cc * m)) ≤ exp (-(↑cLo * ↑m)) := by
+    apply exp_le_exp.mpr; nlinarith
+  have hd : (↑cLo * (m : ℝ)) ^ 2 ≤ (cc * m) ^ 2 := by
+    apply pow_le_pow_left₀ (by positivity); nlinarith
+  have hb : 4 * exp (-(cc * m)) / (cc * m) ^ 2 ≤
+      4 * ((eUp (-(cLo * m)) : ℚ) : ℝ) / (↑cLo * ↑m) ^ 2 := by
+    apply div_le_div₀ (by linarith) (by linarith) (by positivity) hd
+  calc -(|(aN m : ℝ)| / ↑m * (4 * ((eUp (-(cLo * m)) : ℚ) : ℝ) / (↑cLo * ↑m) ^ 2))
+      ≤ -(|(aN m : ℝ)| / ↑m * (4 * exp (-(cc * m)) / (cc * m) ^ 2)) := by
+        apply neg_le_neg; exact mul_le_mul_of_nonneg_left hb (by positivity)
+    _ ≤ -|term m| := neg_le_neg (abs_term_crude hm)
+    _ ≤ term m := neg_abs_le _
+
+lemma termLoQ_le {m : ℕ} (hm : 1 ≤ m) : ((termLoQ m : ℚ) : ℝ) ≤ term m := by
+  have hmR : (0 : ℝ) < m := by exact_mod_cast hm
+  obtain ⟨c1, c2⟩ := cc_bounds
+  have hcl : (0 : ℚ) < cLo := cLo_pos
+  unfold termLoQ
+  split_ifs with h8 hA
+  · -- positive coefficient: use lower tile sum at `cHi·m`
+    have hxq : (0 : ℚ) < cHi * m := by
+      have : (0 : ℚ) < cHi := by unfold cHi; norm_num
+      positivity
+    have g1 := G2_ge_tLo _ hxq
+    have g2 : G2 (((cHi * m : ℚ)) : ℝ) ≤ G2 (cc * m) :=
+      G2_anti (mul_pos cc_pos hmR) (by push_cast; nlinarith)
+    have hA' : (0 : ℝ) ≤ (aN m : ℝ) := by exact_mod_cast hA
+    unfold term; push_cast at g1 g2 ⊢
+    exact mul_le_mul_of_nonneg_left (g1.trans g2) (by positivity)
+  · -- negative coefficient: use upper tile sum at `cLo·m`
+    have hxq : (0 : ℚ) < cLo * m := by positivity
+    have g1 := G2_le_tHi _ hxq
+    have g2 : G2 (cc * m) ≤ G2 (((cLo * m : ℚ)) : ℝ) := by
+      apply G2_anti (by push_cast; positivity) (by push_cast; nlinarith)
+    have hA' : (aN m : ℝ) < 0 := by exact_mod_cast (not_le.mp hA)
+    unfold term; push_cast at g1 g2 ⊢
+    have hk : (aN m : ℝ) / m ≤ 0 := div_nonpos_of_nonpos_of_nonneg hA'.le hmR.le
+    exact mul_le_mul_of_nonpos_left (g2.trans g1) hk
+  · have := crude_lower hm
+    push_cast at this ⊢
+    exact this
+
+def tailQ : ℚ := 4 / cLo ^ 2 * (eUp (-(31 * cLo)) / (1 - eUp (-cLo)))
+
+lemma tailQ_ge (hu : eUp (-cLo) < 1) :
+    4 / cc ^ 2 * (exp (-cc) ^ 31 / (1 - exp (-cc))) ≤ ((tailQ : ℚ) : ℝ) := by
+  obtain ⟨c1, _⟩ := cc_bounds
+  have hcl : (0 : ℝ) < (cLo : ℝ) := by exact_mod_cast cLo_pos
+  have u1 := le_eUp (r := -cLo) (Or.inl (by linarith [cLo_pos]))
+  have u31 := le_eUp (r := -(31 * cLo)) (Or.inl (by linarith [cLo_pos]))
+  have hu' : ((eUp (-cLo) : ℚ) : ℝ) < 1 := by exact_mod_cast hu
+  unfold tailQ
+  push_cast at u1 u31 ⊢
+  have r1 : exp (-cc) ≤ exp (-(cLo : ℝ)) := exp_le_exp.mpr (by linarith)
+  have r31 : exp (-cc) ^ 31 ≤ ((eUp (-(31 * cLo)) : ℚ) : ℝ) := by
+    rw [← exp_natCast_mul]
+    exact (exp_le_exp.mpr (by push_cast; nlinarith)).trans u31
+  have hq : 0 < 1 - exp (-cc) := by linarith [exp_neg_cc_lt_one]
+  have hq' : 0 < 1 - ((eUp (-cLo) : ℚ) : ℝ) := by linarith
+  apply mul_le_mul _ _ (by positivity) (by positivity)
+  · apply div_le_div_of_nonneg_left (by norm_num) (by positivity)
+    exact pow_le_pow_left₀ hcl.le c1 2
+  · have h31 : (0 : ℝ) ≤ ((eUp (-(31 * cLo)) : ℚ) : ℝ) :=
+      (pow_nonneg (exp_pos _).le 31).trans r31
+    apply div_le_div₀ h31 r31 hq' (by linarith)
+
+def certQ : ℚ := (∑ m ∈ Finset.range 30, termLoQ (m + 1)) - tailQ
+
+/-- **Kernel certificate.** -/
+theorem cert_check : 0 < certQ ∧ eUp (-cLo) < 1 := by decide +kernel
+
+/-- **`L''(E,1)` (rank-2 special-value series) is positive** — certified, no assumptions. -/
+theorem Lpp_pos : 0 < Lpp := by
+  obtain ⟨hcert, hu⟩ := cert_check
+  have hsplit := summable_term.sum_add_tsum_nat_add 30
+  have hsplit' : ∑' n : ℕ, term (n + 1) =
+      (∑ i ∈ Finset.range 30, term (i + 1)) + ∑' n : ℕ, term (n + 31) := by
+    rw [← hsplit]
+  have hfin : ((∑ m ∈ Finset.range 30, termLoQ (m + 1) : ℚ) : ℝ) ≤
+      ∑ i ∈ Finset.range 30, term (i + 1) := by
+    rw [Rat.cast_sum]; exact Finset.sum_le_sum fun i _ => termLoQ_le (by omega)
+  have ht := (tailQ_ge hu)
+  have ht2 := tail_ge
+  have hc : (0 : ℝ) < ((certQ : ℚ) : ℝ) := by exact_mod_cast hcert
+  unfold certQ at hc; push_cast at hc hfin
+  unfold Lpp; rw [hsplit']
+  linarith
+
+/-! ## Analytic rank 2 certificate -/
+
+/-- Positivity-based analytic-rank-2 certificate (only `L'' ≠ 0` is ever used downstream). -/
+structure AnalyticRank2Cert where
+  derivs : ℕ → ℝ
+  val_zero : derivs 0 = 0
+  deriv1_zero : derivs 1 = 0
+  deriv2_pos : 0 < derivs 2
+
+theorem AnalyticRank2Cert.firstNonZero (c : AnalyticRank2Cert) :
+    Modularity389.IsFirstNonZeroDeriv c.derivs 2 := by
+  refine ⟨fun j hj => ?_, c.deriv2_pos.ne'⟩
+  interval_cases j
+  · exact c.val_zero
+  · exact c.deriv1_zero
+
+/-- **The single remaining analytic hypothesis**: the derivatives `L^{(k)}(E,1)` of the
+Hasse–Weil L-function of `389a1` satisfy `L(1) = L'(1) = 0` and `L''(1)` equals the
+rank-2 special-value series `Lpp` (consequence of modularity + the functional equation
+with root number `+1`, and of modular-symbol computation `L(1)/Ω = 0`). -/
+structure SpecialValueLink389 where
+  L : ℕ → ℝ
+  L_zero : L 0 = 0
+  L_one : L 1 = 0
+  L_two : L 2 = Lpp
+
+def cert389 (h : SpecialValueLink389) : AnalyticRank2Cert where
+  derivs := h.L
+  val_zero := h.L_zero
+  deriv1_zero := h.L_one
+  deriv2_pos := h.L_two ▸ Lpp_pos
+
+/-- Analytic rank of `389a1` is `2`, given only the special-value link. -/
+theorem analyticRank_eq_two (h : SpecialValueLink389) :
+    Modularity389.IsFirstNonZeroDeriv h.L 2 := (cert389 h).firstNonZero
+
+end LSeries389
+
+/-! # Axioms
+
+The three external inputs that can be stated against objects actually defined here.
+Each is a true theorem of mathematics that Mathlib does not (yet) contain; each is
+an `axiom`, so `#print axioms` shows exactly which results depend on which input. -/
+
+namespace BSD389Axioms
+
+open GroupLaw389
+
+/-- **Analytic continuation + special values** (modularity of `389a1`, Hecke's functional
+equation with root number `+1`, modular-symbol computation `L(E,1)/Ω = 0`).
+The Dirichlet series `∑ aₙ n^{-s}` with the coefficients `LSeries389.aN` extends to an
+entire function `F` with `F(1) = F'(1) = 0` and `F''(1)` equal to the rank-2 series `Lpp`. -/
+axiom hasseWeil_continuation :
+  ∃ F : ℂ → ℂ, Differentiable ℂ F ∧
+    (∀ s : ℂ, 3 / 2 < s.re → F s = LSeries (fun n => (LSeries389.aN n : ℂ)) s) ∧
+    F 1 = 0 ∧ deriv F 1 = 0 ∧ iteratedDeriv 2 F 1 = (LSeries389.Lpp : ℂ)
+
+/-- **Weak Mordell–Weil**: `E(ℚ)/2E(ℚ)` is finite. -/
+axiom weak_mordell_weil : Finite (Pt389 ⧸ Descent389.twoE)
+
+/-- **2-Selmer bound** (full 2-descent: local images at `2`, `389`, `∞`):
+`#E(ℚ)/2E(ℚ) ≤ #Sel₂ ≤ 4`. -/
+axiom two_selmer_bound : Nat.card (Pt389 ⧸ Descent389.twoE) ≤ 4
+
+/-! ## Consequences -/
+
+/-- The Hasse–Weil L-function of `389a1` (via the continuation axiom). -/
+noncomputable def L389 : ℂ → ℂ := Classical.choose hasseWeil_continuation
+
+theorem L389_spec : Differentiable ℂ L389 ∧
+    (∀ s : ℂ, 3 / 2 < s.re → L389 s = LSeries (fun n => (LSeries389.aN n : ℂ)) s) ∧
+    L389 1 = 0 ∧ deriv L389 1 = 0 ∧ iteratedDeriv 2 L389 1 = (LSeries389.Lpp : ℂ) :=
+  Classical.choose_spec hasseWeil_continuation
+
+/-- `L^{(k)}(E,1)` as reals. -/
+noncomputable def Lder (k : ℕ) : ℝ := (iteratedDeriv k L389 1).re
+
+/-- The special-value link, now derived from the axiom instead of assumed. -/
+noncomputable def specialValueLink : LSeries389.SpecialValueLink389 where
+  L := Lder
+  L_zero := by
+    obtain ⟨-, -, h0, -, -⟩ := L389_spec
+    simp [Lder, iteratedDeriv_zero, h0]
+  L_one := by
+    obtain ⟨-, -, -, h1, -⟩ := L389_spec
+    simp [Lder, iteratedDeriv_one, h1]
+  L_two := by
+    obtain ⟨-, -, -, -, h2⟩ := L389_spec
+    simp [Lder, h2]
+
+/-- **Analytic rank of `389a1` is `2`.** -/
+theorem analyticRank_eq_two : Modularity389.IsFirstNonZeroDeriv Lder 2 :=
+  LSeries389.analyticRank_eq_two specialValueLink
+
+/-- `#E(ℚ)/2E(ℚ) = 4`: lower bound proved (`basisPt_mod_two_injective`), upper bound axiom. -/
+theorem card_E_mod_two : Nat.card (Pt389 ⧸ Descent389.twoE) = 4 := by
+  have := weak_mordell_weil
+  have hle := Nat.card_le_card_of_injective _ Descent389.basisPt_mod_two_injective
+  have h4 : Nat.card (Bool × Bool) = 4 := by simp
+  rw [h4] at hle
+  exact le_antisymm two_selmer_bound hle
+
+noncomputable instance : Fintype (Pt389 ⧸ Descent389.twoE) :=
+  haveI := weak_mordell_weil; Fintype.ofFinite _
+
+/-- The grounded 2-Selmer exact sequence, fully instantiated: `dim E(ℚ)/2E(ℚ) = 2`,
+`Sel₂` of dimension `2`, `Ш[2] = 0`. -/
+noncomputable def selmer2 : BSD389Obligations.Selmer2ExactSequence389 :=
+  Descent389.selmer2Grounded 2 2 0
+    (by rw [Fintype.card_eq_nat_card, card_E_mod_two]; norm_num) rfl le_rfl
+
+/-- **Weak BSD for `389a1`**: analytic rank `2`, `dim E(ℚ)/2E(ℚ) = 2`, `rank E(ℚ) ≥ 2`,
+trivial torsion, `Reg(P0, Q1) > 0.13`. -/
+theorem weak_bsd_389 :
+    Modularity389.IsFirstNonZeroDeriv Lder 2 ∧
+    selmer2.mwMod2Dimension = 2 ∧ selmer2.sha2Dimension = 0 ∧
+    (∃ f : ℤ × ℤ →+ curve389.toAffine.Point, Function.Injective f) ∧
+    (∀ P : Pt389, ∀ m : ℕ, 0 < m → m • P = 0 → P = 0) ∧
+    (13 / 100 : ℝ) < BSD389Obligations.gramRegulator Height389.heightPairing389 :=
+  ⟨analyticRank_eq_two, rfl, rfl, Height389.summary.1, Height389.summary.2.1,
+    Height389.summary.2.2⟩
+
+end BSD389Axioms
+
 section CheckAxioms
 #print axioms TorsionAndRank389.frobeniusTrace_mod5
 #print axioms TorsionAndRank389.frobeniusTrace_mod11
@@ -3077,4 +3726,13 @@ section CheckAxioms
 #print axioms Height389.regulator_gt
 #print axioms Height389.summary
 #print axioms Ivl.expIv_sound
+#print axioms LSeries389.G2_ge_tLo
+#print axioms LSeries389.G2_le_tHi
+#print axioms LSeries389.abs_aN_le
+#print axioms LSeries389.cert_check
+#print axioms LSeries389.Lpp_pos
+#print axioms LSeries389.analyticRank_eq_two
+#print axioms BSD389Axioms.analyticRank_eq_two
+#print axioms BSD389Axioms.card_E_mod_two
+#print axioms BSD389Axioms.weak_bsd_389
 end CheckAxioms
