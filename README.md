@@ -30,17 +30,29 @@ Every `#print axioms` target (78 of them) depends only on `propext`, `Classical.
 
 `Height389.summary` bundles rank `≥ 2`, trivial torsion, and the regulator bound in one theorem.
 
-### Still assumed (explicit hypotheses, never axioms)
+### Axioms (`BSD389Axioms`)
 
-| Input | Where it enters |
+Three external inputs are stated as Lean `axiom`s against objects defined in the file, so `#print axioms` shows exactly which results use them:
+
+| Axiom | Statement | Mathematical source |
+|---|---|---|
+| `hasseWeil_continuation` | `∑ aₙ n⁻ˢ` (Mathlib `LSeries`, coefficients `LSeries389.aN`) extends to an entire `F` with `F(1) = F′(1) = 0`, `F″(1) = Lpp` | Modularity, functional equation (root number `+1`), modular symbols |
+| `weak_mordell_weil` | `E(ℚ)/2E(ℚ)` is finite | Weak Mordell–Weil |
+| `two_selmer_bound` | `#E(ℚ)/2E(ℚ) ≤ 4` | Full 2-descent (local images at `2`, `389`, `∞`) |
+
+Consequences:
+- `BSD389Axioms.analyticRank_eq_two` — analytic rank `= 2` (uses `hasseWeil_continuation` only)
+- `BSD389Axioms.card_E_mod_two` — `#E(ℚ)/2E(ℚ) = 4` (uses `weak_mordell_weil`, `two_selmer_bound`)
+- `BSD389Axioms.weak_bsd_389` — analytic rank `2`, `dim E(ℚ)/2E(ℚ) = 2`, `Ш[2] = 0`, rank `≥ 2`, trivial torsion, `Reg > 0.13`
+
+Everything in the *Proved unconditionally* table depends on none of these.
+
+### Not axiomatized
+
+| Input | Why |
 |---|---|
-| `L(E,1) = L′(E,1) = 0` and `L″(E,1)` equals the special-value series (modularity + functional equation + modular symbols) | `LSeries389.SpecialValueLink389` |
-| Finiteness of `E(ℚ)/2E(ℚ)` (weak Mordell–Weil) | `Descent389.selmer2Grounded` |
-| 2-Selmer upper bound `dim Sel₂ ≤ 2` | `Selmer2ExactSequence389.selmerUpperBound` |
-| Galois-cohomological `H¹` / Euler-system classes | `HigherRankEulerSystem389.Rank2WedgeModel`, `HigherRankDescent` |
-| Finiteness of `Ш(E/ℚ)` — open in mathematics for rank ≥ 2 | `BSD389Obligations.TateShafarevich389` |
-
-Given `SpecialValueLink389`, `LSeries389.analyticRank_eq_two` proves analytic rank `= 2`.
+| Galois-cohomological `H¹` / Euler-system classes (`Rank2WedgeModel`, `HigherRankDescent`) | Lean has no Galois cohomology of `Gal(ℚ̄/ℚ)`; an axiom asserting these structures is satisfiable by trivial data and would assert nothing |
+| Finiteness of `Ш(E/ℚ)` (`TateShafarevich389`) | Same: `Ш` is not definable yet, so `Sha := Unit` satisfies the structure. Also open in mathematics for rank `≥ 2` |
 
 ## Repository Structure
 
