@@ -1,4 +1,4 @@
-# `bsd-389a1-lean`
+# `BSD-Conjecture`
 
 Lean 4 formalization for the Birch and Swinnerton–Dyer conjecture on elliptic curve `389a1`:
 $$E : y^2 + y = x^3 + x^2 - 2x$$
