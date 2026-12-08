@@ -3,6 +3,7 @@ import Mathlib.Data.ZMod.Basic
 import Mathlib.Data.Fintype.Basic
 import Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Point
 import Mathlib.Analysis.SpecificLimits.Normed
+import Mathlib.LinearAlgebra.ExteriorPower.Basic
 
 set_option maxHeartbeats 800000
 set_option maxRecDepth 10000
@@ -1548,6 +1549,161 @@ theorem rank2_euler_system_kills_shaP {p : ℕ}
   ⟨D.selmerRank_eq_r,
    BSD389Obligations.shaPOrder_eq_one_of_primitive_depth2 (toExteriorSquare389 ES D) hprim⟩
 
+/-! ### `n`-prime iterated norm compatibility
+
+For a list `L = [ℓₖ, …, ℓ₁]` of distinct good primes not dividing the base conductor `n`,
+`topConductor n L = {ℓₖ, …, ℓ₁} ∪ n`.  Iterated corestriction from the top level down to `n`
+sends the top class to `P_{ℓₖ} ∘ ⋯ ∘ P_{ℓ₁}` applied to the base class. -/
+
+/-- `topConductor n [ℓₖ, …, ℓ₁] = insert ℓₖ (… (insert ℓ₁ n))`. -/
+def topConductor (n : Finset ℕ) (L : List ℕ) : Finset ℕ := L.foldr insert n
+
+@[simp] lemma topConductor_nil (n : Finset ℕ) : topConductor n [] = n := rfl
+
+@[simp] lemma topConductor_cons (n : Finset ℕ) (ℓ : ℕ) (L : List ℕ) :
+    topConductor n (ℓ :: L) = insert ℓ (topConductor n L) := rfl
+
+lemma mem_topConductor {n : Finset ℕ} {L : List ℕ} {q : ℕ} :
+    q ∈ topConductor n L ↔ q ∈ L ∨ q ∈ n := by
+  induction L with
+  | nil => simp
+  | cons ℓ L ih =>
+      simp only [topConductor_cons, Finset.mem_insert, ih, List.mem_cons]
+      tauto
+
+lemma validConductor_topConductor {N p : ℕ} {n : Finset ℕ} {L : List ℕ}
+    (hn : IsValidConductor N p n) (hL : ∀ ℓ ∈ L, IsGoodESPrime N p ℓ) :
+    IsValidConductor N p (topConductor n L) := by
+  induction L with
+  | nil => exact hn
+  | cons ℓ L ih =>
+      exact validConductor_insert
+        (ih fun q hq => hL q (List.mem_cons_of_mem ℓ hq)) (hL ℓ (List.mem_cons_self ..))
+
+variable {r N p : ℕ} (ES : HigherRankEulerSystem r N p)
+
+/-- Iterated corestriction `ExtModule (topConductor n L) → ExtModule n`. -/
+def corList (n : Finset ℕ) : (L : List ℕ) → ES.ExtModule (topConductor n L) →+ ES.ExtModule n
+  | [] => AddMonoidHom.id _
+  | ℓ :: L => (corList n L).comp (ES.cor (topConductor n L) ℓ)
+
+/-- Iterated Euler factor `P_{ℓₖ} ∘ ⋯ ∘ P_{ℓ₁}` on `ExtModule n`. -/
+def eulerList (n : Finset ℕ) : List ℕ → ES.ExtModule n →+ ES.ExtModule n
+  | [] => AddMonoidHom.id _
+  | ℓ :: L => (ES.eulerAction n ℓ).comp (eulerList n L)
+
+/-- Iterated corestriction commutes with every Euler action. -/
+theorem corList_eulerAction_comm (n : Finset ℕ) (ℓ : ℕ) :
+    ∀ (L : List ℕ) (x : ES.ExtModule (topConductor n L)),
+      corList ES n L (ES.eulerAction (topConductor n L) ℓ x) =
+        ES.eulerAction n ℓ (corList ES n L x)
+  | [], _ => rfl
+  | ℓ₁ :: L, x =>
+      (congrArg (corList ES n L) (ES.cor_euler_comm (topConductor n L) ℓ₁ ℓ x)).trans
+        (corList_eulerAction_comm n ℓ L _)
+
+/-- **`n`-prime norm compatibility.** For distinct good primes `L` avoiding `n`,
+`cor_{top → n} (c_top) = P_{ℓₖ} ⋯ P_{ℓ₁} (c_n)`. -/
+theorem iterated_norm_compat (n : Finset ℕ) (hn : IsValidConductor N p n) :
+    ∀ (L : List ℕ), L.Nodup → (∀ ℓ ∈ L, IsGoodESPrime N p ℓ) → (∀ ℓ ∈ L, ℓ ∉ n) →
+      corList ES n L (ES.classAt (topConductor n L)) = eulerList ES n L (ES.classAt n)
+  | [], _, _, _ => rfl
+  | ℓ :: L, hnd, hL, hdisj => by
+      have hnd' : L.Nodup := (List.nodup_cons.mp hnd).2
+      have hℓL : ℓ ∉ L := (List.nodup_cons.mp hnd).1
+      have hL' : ∀ q ∈ L, IsGoodESPrime N p q := fun q hq => hL q (List.mem_cons_of_mem ℓ hq)
+      have hdisj' : ∀ q ∈ L, q ∉ n := fun q hq => hdisj q (List.mem_cons_of_mem ℓ hq)
+      have hℓ : IsGoodESPrime N p ℓ := hL ℓ (List.mem_cons_self ..)
+      have hℓn : ℓ ∉ n := hdisj ℓ (List.mem_cons_self ..)
+      have hℓtop : ℓ ∉ topConductor n L := by
+        rw [mem_topConductor]; tauto
+      change corList ES n L (ES.cor (topConductor n L) ℓ
+          (ES.classAt (insert ℓ (topConductor n L)))) =
+        ES.eulerAction n ℓ (eulerList ES n L (ES.classAt n))
+      rw [ES.norm_compat (topConductor n L) ℓ (validConductor_topConductor hn hL') hℓ hℓtop,
+        corList_eulerAction_comm, iterated_norm_compat n hn L hnd' hL' hdisj']
+
+/-- The two-prime statement is the `L = [ℓ₂, ℓ₁]` case of `iterated_norm_compat`. -/
+theorem iterated_norm_compat_two_primes' (n : Finset ℕ) (ℓ₁ ℓ₂ : ℕ)
+    (hn : IsValidConductor N p n) (hℓ₁ : IsGoodESPrime N p ℓ₁) (hℓ₂ : IsGoodESPrime N p ℓ₂)
+    (h1_notin : ℓ₁ ∉ n) (h2_notin : ℓ₂ ∉ n) (hne : ℓ₂ ≠ ℓ₁) :
+    ES.cor n ℓ₁ (ES.cor (insert ℓ₁ n) ℓ₂ (ES.classAt (insert ℓ₂ (insert ℓ₁ n)))) =
+      ES.eulerAction n ℓ₂ (ES.eulerAction n ℓ₁ (ES.classAt n)) :=
+  iterated_norm_compat ES n hn [ℓ₂, ℓ₁] (by simp [hne])
+    (by simp [hℓ₁, hℓ₂]) (by simp [h1_notin, h2_notin])
+
+/-! ### Alternating `Λ²` wedge map (Mathlib `exteriorPower`) -/
+
+section Wedge
+
+variable {R M : Type*} [CommRing R] [AddCommGroup M] [Module R M]
+
+/-- `x ∧ y ∈ ⋀[R]^2 M`. -/
+noncomputable def wedge2 (x y : M) : ⋀[R]^2 M := exteriorPower.ιMulti R 2 ![x, y]
+
+theorem wedge2_self (x : M) : wedge2 (R := R) x x = 0 :=
+  (exteriorPower.ιMulti R 2).map_eq_zero_of_eq ![x, x] (i := 0) (j := 1) rfl (by decide)
+
+theorem wedge2_anticomm (x y : M) : wedge2 (R := R) x y = -wedge2 (R := R) y x := by
+  have h := (exteriorPower.ιMulti R 2).map_swap ![y, x] (i := 0) (j := 1) (by decide)
+  have hv : (![y, x] ∘ Equiv.swap (0 : Fin 2) 1) = ![x, y] := by
+    funext i; fin_cases i <;> rfl
+  rw [hv] at h
+  exact h
+
+theorem wedge2_add_left (x x' y : M) :
+    wedge2 (R := R) (x + x') y = wedge2 (R := R) x y + wedge2 (R := R) x' y := by
+  have h := (exteriorPower.ιMulti R 2).map_update_add ![x, y] 0 x x'
+  have e : ∀ a : M, Function.update ![x, y] 0 a = ![a, y] := fun a => by
+    funext i; fin_cases i <;> simp
+  rw [e, e, e] at h
+  exact h
+
+theorem wedge2_add_right (x y y' : M) :
+    wedge2 (R := R) x (y + y') = wedge2 (R := R) x y + wedge2 (R := R) x y' := by
+  rw [wedge2_anticomm, wedge2_add_left, neg_add, ← wedge2_anticomm, ← wedge2_anticomm]
+
+theorem wedge2_smul_left (c : R) (x y : M) :
+    wedge2 (R := R) (c • x) y = c • wedge2 (R := R) x y := by
+  have h := (exteriorPower.ιMulti R 2).map_update_smul ![x, y] 0 c x
+  have e : ∀ a : M, Function.update ![x, y] 0 a = ![a, y] := fun a => by
+    funext i; fin_cases i <;> simp
+  rw [e, e] at h
+  exact h
+
+end Wedge
+
+/-- Realization of a rank-2 Euler system's classes inside genuine exterior squares
+`⋀[ZMod p]^2 (H1 n)` of the Selmer-type modules `H1 n`. -/
+structure Rank2WedgeModel {N p : ℕ} (ES : HigherRankEulerSystem 2 N p) where
+  H1 : Finset ℕ → Type
+  [instAddCommGroup : ∀ n, AddCommGroup (H1 n)]
+  [instModule : ∀ n, Module (ZMod p) (H1 n)]
+  toExt : ∀ n, ES.ExtModule n ≃+ ⋀[ZMod p]^2 (H1 n)
+
+attribute [instance] Rank2WedgeModel.instAddCommGroup Rank2WedgeModel.instModule
+
+/-- A class realized as a wedge of a repeated vector is zero. -/
+theorem Rank2WedgeModel.classAt_eq_zero_of_wedge_self {N p : ℕ}
+    {ES : HigherRankEulerSystem 2 N p} (W : Rank2WedgeModel ES) (n : Finset ℕ) (c : W.H1 n)
+    (h : W.toExt n (ES.classAt n) = wedge2 c c) : ES.classAt n = 0 := by
+  apply (W.toExt n).injective
+  rw [h, wedge2_self, map_zero]
+
+/-- A decomposable class changes sign under swapping its two factors. -/
+theorem Rank2WedgeModel.classAt_swap {N p : ℕ}
+    {ES : HigherRankEulerSystem 2 N p} (W : Rank2WedgeModel ES) (n : Finset ℕ) (c₁ c₂ : W.H1 n)
+    (h : W.toExt n (ES.classAt n) = wedge2 c₁ c₂) :
+    W.toExt n (-ES.classAt n) = wedge2 c₂ c₁ := by
+  rw [map_neg, h, wedge2_anticomm c₁ c₂, neg_neg]
+
+/-- Nontriviality of the base class forces the two `H¹` generators to be distinct. -/
+theorem Rank2WedgeModel.generators_ne_of_base_nontrivial {N p : ℕ}
+    {ES : HigherRankEulerSystem 2 N p} (W : Rank2WedgeModel ES) (D : HigherRankDescent 2 N p ES)
+    (c₁ c₂ : W.H1 ∅) (h : W.toExt ∅ (ES.classAt ∅) = wedge2 c₁ c₂) : c₁ ≠ c₂ := by
+  rintro rfl
+  exact D.base_nontrivial (W.classAt_eq_zero_of_wedge_self ∅ c₁ h)
+
 end HigherRankEulerSystem389
 
 section CheckAxioms
@@ -1586,4 +1742,10 @@ section CheckAxioms
 #print axioms HigherRankEulerSystem389.iterated_norm_compat_two_primes
 #print axioms HigherRankEulerSystem389.toExteriorSquare389
 #print axioms HigherRankEulerSystem389.rank2_euler_system_kills_shaP
+#print axioms HigherRankEulerSystem389.iterated_norm_compat
+#print axioms HigherRankEulerSystem389.iterated_norm_compat_two_primes'
+#print axioms HigherRankEulerSystem389.wedge2_anticomm
+#print axioms HigherRankEulerSystem389.wedge2_add_right
+#print axioms HigherRankEulerSystem389.wedge2_smul_left
+#print axioms HigherRankEulerSystem389.Rank2WedgeModel.generators_ne_of_base_nontrivial
 end CheckAxioms
