@@ -4,6 +4,7 @@ import Mathlib.Data.Fintype.Basic
 import Mathlib.AlgebraicGeometry.EllipticCurve.Affine.Point
 import Mathlib.Analysis.SpecificLimits.Normed
 import Mathlib.LinearAlgebra.ExteriorPower.Basic
+import Mathlib.Analysis.Complex.ExponentialBounds
 
 set_option maxHeartbeats 800000
 set_option maxRecDepth 10000
@@ -2316,6 +2317,693 @@ theorem selmer2Grounded_conclusion [Fintype (Pt389 ⧸ twoE)] (d sel sha : ℕ)
 
 end Descent389
 
+namespace Height389
+
+open GroupLaw389 Descent389
+
+/-! ## Multiplicative naive height `H(p/q) = max(|p|, q)` -/
+
+def Ht (q : ℚ) : ℕ := max q.num.natAbs q.den
+
+lemma one_le_Ht (q : ℚ) : 1 ≤ Ht q := le_max_of_le_right q.den_pos
+
+lemma natAbs_num_le_Ht (q : ℚ) : (q.num.natAbs : ℤ) ≤ Ht q := by
+  exact_mod_cast le_max_left _ _
+
+lemma den_le_Ht (q : ℚ) : (q.den : ℤ) ≤ Ht q := by
+  exact_mod_cast le_max_right _ _
+
+/-- Writing `A/B` in lowest terms divides out a common factor `k`. -/
+lemma num_den_scale (q : ℚ) (A B : ℤ) (hB : B ≠ 0) (hqdef : q = (A : ℚ) / B) :
+    ∃ k : ℤ, A = q.num * k ∧ B = (q.den : ℤ) * k := by
+  have hBq : (B : ℚ) ≠ 0 := by exact_mod_cast hB
+  have hxD : q * (q.den : ℚ) = q.num := Rat.mul_den_eq_num q
+  have hq : (q.num : ℚ) * B = A * q.den := by
+    rw [← hxD, hqdef]; field_simp
+  have hqZ : q.num * B = A * q.den := by exact_mod_cast hq
+  have hcop : IsCoprime (q.den : ℤ) q.num := by
+    rw [Int.isCoprime_iff_gcd_eq_one]
+    simpa [Int.gcd, Nat.coprime_comm] using q.reduced
+  obtain ⟨k, hk⟩ : (q.den : ℤ) ∣ B :=
+    hcop.dvd_of_dvd_mul_left ⟨A, by linear_combination hqZ⟩
+  refine ⟨k, ?_, hk⟩
+  have hden : (q.den : ℤ) ≠ 0 := by exact_mod_cast q.den_nz
+  apply mul_left_cancel₀ hden
+  linear_combination -hqZ + q.num * hk
+
+lemma Ht_le_of_scale (q : ℚ) (A B : ℤ) (hB : B ≠ 0) (hqdef : q = (A : ℚ) / B) (M : ℤ)
+    (hA : |A| ≤ M) (hBM : |B| ≤ M) : (Ht q : ℤ) ≤ M := by
+  obtain ⟨k, hkA, hkB⟩ := num_den_scale q A B hB hqdef
+  have hk : k ≠ 0 := by rintro rfl; simp at hkB; exact hB hkB
+  have hk1 : 1 ≤ |k| := Int.one_le_abs hk
+  have h1 : |q.num| ≤ M :=
+    calc |q.num| ≤ |q.num| * |k| := le_mul_of_one_le_right (abs_nonneg _) hk1
+      _ = |A| := by rw [hkA, abs_mul]
+      _ ≤ M := hA
+  have hpos : (0 : ℤ) ≤ (q.den : ℤ) := by positivity
+  have h2 : (q.den : ℤ) ≤ M :=
+    calc (q.den : ℤ) = |(q.den : ℤ)| := (abs_of_nonneg hpos).symm
+      _ ≤ |(q.den : ℤ)| * |k| := le_mul_of_one_le_right (abs_nonneg _) hk1
+      _ = |B| := by rw [hkB, abs_mul]
+      _ ≤ M := hBM
+  unfold Ht
+  push_cast
+  exact max_le h1 h2
+
+/-! ## Monomial bounds -/
+
+lemma abs_mono_le {n d h : ℤ} (hn : |n| ≤ h) (hd : |d| ≤ h) (i j : ℕ) :
+    |n ^ i * d ^ j| ≤ h ^ (i + j) := by
+  rw [abs_mul, abs_pow, abs_pow, pow_add]
+  exact mul_le_mul (pow_le_pow_left₀ (abs_nonneg _) hn i)
+    (pow_le_pow_left₀ (abs_nonneg _) hd j) (pow_nonneg (abs_nonneg _) _)
+    (pow_nonneg ((abs_nonneg _).trans hn) _)
+
+/-! ## Duplication on `389a1`
+
+`x(2P) = φ(x)/ψ(x)` with `φ = x⁴ + 4x² - 2x + 3`, `ψ = 4x³ + 4x² - 8x + 1`;
+`Res(φ, ψ) = 389²`. -/
+
+def dupX (x : ℚ) : ℚ := (x ^ 4 + 4 * x ^ 2 - 2 * x + 3) / (4 * x ^ 3 + 4 * x ^ 2 - 8 * x + 1)
+
+def phiH (n d : ℤ) : ℤ := 3 * d ^ 4 - 2 * d ^ 3 * n + 4 * d ^ 2 * n ^ 2 + n ^ 4
+def psiH (n d : ℤ) : ℤ := d ^ 4 - 8 * d ^ 3 * n + 4 * d ^ 2 * n ^ 2 + 4 * d * n ^ 3
+
+/-- Nullstellensatz certificates (coefficients found by elimination). -/
+lemma cert_n (n d : ℤ) :
+    (66 * d ^ 3 - 520 * d ^ 2 * n + 188 * d * n ^ 2 + 389 * n ^ 3) * phiH n d
+      - (198 * d ^ 3 - 108 * d ^ 2 * n + 212 * d * n ^ 2 + 47 * n ^ 3) * psiH n d
+      = 389 * n ^ 7 := by
+  unfold phiH psiH; ring
+
+lemma cert_d (n d : ℤ) :
+    (16 * d * (9 * d ^ 2 - 2 * d * n - 3 * n ^ 2)) * phiH n d
+      - (43 * d ^ 3 - 40 * d ^ 2 * n + 4 * d * n ^ 2 - 12 * n ^ 3) * psiH n d
+      = 389 * d ^ 7 := by
+  unfold phiH psiH; ring
+
+lemma dupX_eq (x : ℚ) :
+    dupX x = (phiH x.num x.den : ℚ) / psiH x.num x.den := by
+  have hd : (x.den : ℚ) ≠ 0 := by exact_mod_cast x.den_nz
+  have hn : (x.num : ℚ) = x * x.den := (Rat.mul_den_eq_num x).symm
+  unfold dupX phiH psiH
+  push_cast
+  rw [hn]
+  field_simp
+  ring
+
+lemma psiH_ne_zero (x : ℚ) (hF : 4 * x ^ 3 + 4 * x ^ 2 - 8 * x + 1 ≠ 0) :
+    psiH x.num x.den ≠ 0 := by
+  have hd : (x.den : ℚ) ≠ 0 := by exact_mod_cast x.den_nz
+  have hxD : x * (x.den : ℚ) = x.num := Rat.mul_den_eq_num x
+  intro h
+  have hq : ((psiH x.num x.den : ℤ) : ℚ) = (x.den : ℚ) ^ 4 * (4 * x ^ 3 + 4 * x ^ 2 - 8 * x + 1) := by
+    unfold psiH; push_cast; rw [← hxD]; ring
+  rw [h] at hq
+  push_cast at hq
+  exact hF (by
+    rcases mul_eq_zero.mp hq.symm with h0 | h0
+    · exact absurd (pow_eq_zero_iff (by norm_num) |>.mp h0) hd
+    · exact h0)
+
+lemma term_le {n d h : ℤ} (hn : |n| ≤ h) (hd : |d| ≤ h) (c : ℤ) (i j : ℕ) :
+    |c * (n ^ i * d ^ j)| ≤ |c| * h ^ (i + j) := by
+  rw [abs_mul]; exact mul_le_mul_of_nonneg_left (abs_mono_le hn hd i j) (abs_nonneg _)
+
+lemma abs_add4 (a b c e : ℤ) : |a + b + c + e| ≤ |a| + |b| + |c| + |e| :=
+  calc |a + b + c + e| ≤ |a + b + c| + |e| := abs_add_le _ _
+    _ ≤ |a + b| + |c| + |e| := by gcongr; exact abs_add_le _ _
+    _ ≤ |a| + |b| + |c| + |e| := by gcongr; exact abs_add_le _ _
+
+lemma phiH_bound {n d h : ℤ} (hn : |n| ≤ h) (hd : |d| ≤ h) : |phiH n d| ≤ 10 * h ^ 4 := by
+  have e : phiH n d = 3 * (n ^ 0 * d ^ 4) + (-2) * (n ^ 1 * d ^ 3) + 4 * (n ^ 2 * d ^ 2)
+      + 1 * (n ^ 4 * d ^ 0) := by unfold phiH; ring
+  have := abs_add4 (3 * (n ^ 0 * d ^ 4)) ((-2) * (n ^ 1 * d ^ 3)) (4 * (n ^ 2 * d ^ 2))
+    (1 * (n ^ 4 * d ^ 0))
+  have t1 := term_le hn hd 3 0 4; have t2 := term_le hn hd (-2) 1 3
+  have t3 := term_le hn hd 4 2 2; have t4 := term_le hn hd 1 4 0
+  rw [e]; norm_num at this t1 t2 t3 t4 ⊢; linarith
+
+lemma psiH_bound {n d h : ℤ} (hn : |n| ≤ h) (hd : |d| ≤ h) : |psiH n d| ≤ 17 * h ^ 4 := by
+  have e : psiH n d = 1 * (n ^ 0 * d ^ 4) + (-8) * (n ^ 1 * d ^ 3) + 4 * (n ^ 2 * d ^ 2)
+      + 4 * (n ^ 3 * d ^ 1) := by unfold psiH; ring
+  have := abs_add4 (1 * (n ^ 0 * d ^ 4)) ((-8) * (n ^ 1 * d ^ 3)) (4 * (n ^ 2 * d ^ 2))
+    (4 * (n ^ 3 * d ^ 1))
+  have t1 := term_le hn hd 1 0 4; have t2 := term_le hn hd (-8) 1 3
+  have t3 := term_le hn hd 4 2 2; have t4 := term_le hn hd 4 3 1
+  rw [e]; norm_num at this t1 t2 t3 t4 ⊢; linarith
+
+lemma cubic_bound {n d h : ℤ} (hn : |n| ≤ h) (hd : |d| ≤ h) (a b c e : ℤ) :
+    |a * d ^ 3 + b * d ^ 2 * n + c * d * n ^ 2 + e * n ^ 3| ≤ (|a| + |b| + |c| + |e|) * h ^ 3 := by
+  have eq : a * d ^ 3 + b * d ^ 2 * n + c * d * n ^ 2 + e * n ^ 3 =
+      a * (n ^ 0 * d ^ 3) + b * (n ^ 1 * d ^ 2) + c * (n ^ 2 * d ^ 1) + e * (n ^ 3 * d ^ 0) := by
+    ring
+  have := abs_add4 (a * (n ^ 0 * d ^ 3)) (b * (n ^ 1 * d ^ 2)) (c * (n ^ 2 * d ^ 1))
+    (e * (n ^ 3 * d ^ 0))
+  have t1 := term_le hn hd a 0 3; have t2 := term_le hn hd b 1 2
+  have t3 := term_le hn hd c 2 1; have t4 := term_le hn hd e 3 0
+  rw [eq]; norm_num at this t1 t2 t3 t4 ⊢; linarith
+
+lemma abs_num_le (x : ℚ) : |x.num| ≤ (Ht x : ℤ) := by
+  rw [← Int.natCast_natAbs]; exact natAbs_num_le_Ht x
+
+lemma abs_den_le (x : ℚ) : |(x.den : ℤ)| ≤ (Ht x : ℤ) := by
+  rw [abs_of_nonneg (by positivity)]; exact den_le_Ht x
+
+/-- **Upper duplication bound:** `H(x(2P)) ≤ 17 · H(x(P))⁴`. -/
+theorem Ht_dupX_le (x : ℚ) (hF : 4 * x ^ 3 + 4 * x ^ 2 - 8 * x + 1 ≠ 0) :
+    (Ht (dupX x) : ℤ) ≤ 17 * (Ht x : ℤ) ^ 4 := by
+  have hn := abs_num_le x
+  have hd := abs_den_le x
+  have hp := phiH_bound hn hd
+  have hh : (0 : ℤ) ≤ (Ht x : ℤ) ^ 4 := by positivity
+  exact Ht_le_of_scale _ _ _ (psiH_ne_zero x hF) (dupX_eq x) _ (by linarith) (psiH_bound hn hd)
+
+/-- If `k ∣ 389 a` and `k ∣ 389 b` with `a, b` coprime then `k ∣ 389`. -/
+lemma dvd_389_of_coprime {k a b : ℤ} (hab : IsCoprime a b) (ha : k ∣ 389 * a)
+    (hb : k ∣ 389 * b) : k ∣ 389 := by
+  obtain ⟨u, v, huv⟩ := hab
+  have : (389 : ℤ) = u * (389 * a) + v * (389 * b) := by linear_combination -389 * huv
+  rw [this]; exact dvd_add (dvd_mul_of_dvd_right ha _) (dvd_mul_of_dvd_right hb _)
+
+/-- **Lower duplication bound:** `H(x(P))⁴ ≤ 1728 · H(x(2P))`. -/
+theorem Ht_pow_le_dupX (x : ℚ) (hF : 4 * x ^ 3 + 4 * x ^ 2 - 8 * x + 1 ≠ 0) :
+    (Ht x : ℤ) ^ 4 ≤ 1728 * (Ht (dupX x) : ℤ) := by
+  set n := x.num
+  set d : ℤ := (x.den : ℤ)
+  set q := dupX x
+  obtain ⟨k, hkA, hkB⟩ := num_den_scale q (phiH n d) (psiH n d) (psiH_ne_zero x hF) (dupX_eq x)
+  have hcop : IsCoprime n d := by
+    rw [Int.isCoprime_iff_gcd_eq_one]; simpa [Int.gcd, n, d] using x.reduced
+  set N := q.num
+  set D : ℤ := (q.den : ℤ)
+  have en : 389 * n ^ 7 = k * ((66 * d ^ 3 - 520 * d ^ 2 * n + 188 * d * n ^ 2 + 389 * n ^ 3) * N
+      - (198 * d ^ 3 - 108 * d ^ 2 * n + 212 * d * n ^ 2 + 47 * n ^ 3) * D) := by
+    have c := cert_n n d; rw [hkA, hkB] at c; linear_combination -c
+  have ed : 389 * d ^ 7 = k * ((16 * d * (9 * d ^ 2 - 2 * d * n - 3 * n ^ 2)) * N
+      - (43 * d ^ 3 - 40 * d ^ 2 * n + 4 * d * n ^ 2 - 12 * n ^ 3) * D) := by
+    have c := cert_d n d; rw [hkA, hkB] at c; linear_combination -c
+  have hk389 : k ∣ 389 := dvd_389_of_coprime (IsCoprime.pow hcop)
+    ⟨_, en⟩ ⟨_, ed⟩
+  have hk : k ≠ 0 := by rintro rfl; simp at hkB; exact psiH_ne_zero x hF hkB
+  have hkle : |k| ≤ 389 := by
+    have := Int.le_of_dvd (by norm_num) ((abs_dvd k 389).mpr hk389); exact this
+  set h : ℤ := (Ht x : ℤ)
+  set H2 : ℤ := (Ht q : ℤ)
+  have hn : |n| ≤ h := abs_num_le x
+  have hd : |d| ≤ h := abs_den_le x
+  have hN : |N| ≤ H2 := abs_num_le q
+  have hD : |D| ≤ H2 := abs_den_le q
+  have hh0 : 0 ≤ h := (abs_nonneg _).trans hn
+  have hH0 : 0 ≤ H2 := (abs_nonneg _).trans hN
+  have c1 : |66 * d ^ 3 + -520 * d ^ 2 * n + 188 * d * n ^ 2 + 389 * n ^ 3| ≤ 1163 * h ^ 3 :=
+    (cubic_bound hn hd 66 (-520) 188 389).trans_eq (by norm_num)
+  have c2 : |198 * d ^ 3 + -108 * d ^ 2 * n + 212 * d * n ^ 2 + 47 * n ^ 3| ≤ 565 * h ^ 3 :=
+    (cubic_bound hn hd 198 (-108) 212 47).trans_eq (by norm_num)
+  have c3 : |144 * d ^ 3 + -32 * d ^ 2 * n + -48 * d * n ^ 2 + 0 * n ^ 3| ≤ 224 * h ^ 3 :=
+    (cubic_bound hn hd 144 (-32) (-48) 0).trans_eq (by norm_num)
+  have c4 : |43 * d ^ 3 + -40 * d ^ 2 * n + 4 * d * n ^ 2 + -12 * n ^ 3| ≤ 99 * h ^ 3 :=
+    (cubic_bound hn hd 43 (-40) 4 (-12)).trans_eq (by norm_num)
+  -- |n|^7 ≤ 1728 h³ H2
+  have bn : 389 * |n| ^ 7 ≤ 389 * (1728 * h ^ 3 * H2) := by
+    have : |389 * n ^ 7| = 389 * |n| ^ 7 := by rw [abs_mul, abs_pow]; norm_num
+    rw [← this, en, abs_mul]
+    have hin : |(66 * d ^ 3 - 520 * d ^ 2 * n + 188 * d * n ^ 2 + 389 * n ^ 3) * N
+        - (198 * d ^ 3 - 108 * d ^ 2 * n + 212 * d * n ^ 2 + 47 * n ^ 3) * D| ≤ 1728 * h ^ 3 * H2 := by
+      have e1 : 66 * d ^ 3 - 520 * d ^ 2 * n + 188 * d * n ^ 2 + 389 * n ^ 3 =
+          66 * d ^ 3 + (-520) * d ^ 2 * n + 188 * d * n ^ 2 + 389 * n ^ 3 := by ring
+      have e2 : 198 * d ^ 3 - 108 * d ^ 2 * n + 212 * d * n ^ 2 + 47 * n ^ 3 =
+          198 * d ^ 3 + (-108) * d ^ 2 * n + 212 * d * n ^ 2 + 47 * n ^ 3 := by ring
+      rw [e1, e2]
+      calc _ ≤ |(66 * d ^ 3 + (-520) * d ^ 2 * n + 188 * d * n ^ 2 + 389 * n ^ 3) * N|
+            + |(198 * d ^ 3 + (-108) * d ^ 2 * n + 212 * d * n ^ 2 + 47 * n ^ 3) * D| := abs_sub _ _
+        _ ≤ (1163 * h ^ 3) * H2 + (565 * h ^ 3) * H2 := by
+            rw [abs_mul, abs_mul]
+            gcongr
+        _ = 1728 * h ^ 3 * H2 := by ring
+    exact mul_le_mul hkle hin (abs_nonneg _) (by norm_num)
+  have bd : 389 * |d| ^ 7 ≤ 389 * (1728 * h ^ 3 * H2) := by
+    have : |389 * d ^ 7| = 389 * |d| ^ 7 := by rw [abs_mul, abs_pow]; norm_num
+    rw [← this, ed, abs_mul]
+    have hin : |(16 * d * (9 * d ^ 2 - 2 * d * n - 3 * n ^ 2)) * N
+        - (43 * d ^ 3 - 40 * d ^ 2 * n + 4 * d * n ^ 2 - 12 * n ^ 3) * D| ≤ 1728 * h ^ 3 * H2 := by
+      have e1 : 16 * d * (9 * d ^ 2 - 2 * d * n - 3 * n ^ 2) =
+          144 * d ^ 3 + (-32) * d ^ 2 * n + (-48) * d * n ^ 2 + 0 * n ^ 3 := by ring
+      have e2 : 43 * d ^ 3 - 40 * d ^ 2 * n + 4 * d * n ^ 2 - 12 * n ^ 3 =
+          43 * d ^ 3 + (-40) * d ^ 2 * n + 4 * d * n ^ 2 + (-12) * n ^ 3 := by ring
+      rw [e1, e2]
+      calc _ ≤ |(144 * d ^ 3 + (-32) * d ^ 2 * n + (-48) * d * n ^ 2 + 0 * n ^ 3) * N|
+            + |(43 * d ^ 3 + (-40) * d ^ 2 * n + 4 * d * n ^ 2 + (-12) * n ^ 3) * D| := abs_sub _ _
+        _ ≤ (224 * h ^ 3) * H2 + (99 * h ^ 3) * H2 := by
+            rw [abs_mul, abs_mul]
+            gcongr
+        _ ≤ 1728 * h ^ 3 * H2 := by nlinarith [pow_nonneg hh0 3]
+    exact mul_le_mul hkle hin (abs_nonneg _) (by norm_num)
+  -- h = max(|n|, d)
+  have hHt : h = max |n| |d| := by
+    simp only [h, n, d, Ht]
+    push_cast
+    rw [abs_of_nonneg (by positivity : (0 : ℤ) ≤ (x.den : ℤ))]
+  have hmax : h = |n| ∨ h = |d| := by rw [hHt]; exact max_choice _ _
+  have h7 : h ^ 7 ≤ 1728 * h ^ 3 * H2 := by
+    rcases hmax with e | e
+    · have : h ^ 7 = |n| ^ 7 := by rw [e]
+      linarith
+    · have : h ^ 7 = |d| ^ 7 := by rw [e]
+      linarith
+  have hpos : 0 < h := by
+    have := one_le_Ht x; simp only [h]; exact_mod_cast this
+  have h3 : 0 < h ^ 3 := by positivity
+  nlinarith [h7, h3]
+
+/-! ## Local height `λ` and the duplication defect -/
+
+/-- `λ(P) = log H(x(P))`, `λ(O) = 0`. -/
+noncomputable def lam : Pt389 → ℝ
+  | .inf => 0
+  | .aff x _ _ => Real.log (Ht x)
+
+lemma lam_nonneg (P : Pt389) : 0 ≤ lam P := by
+  cases P with
+  | inf => exact le_rfl
+  | aff x _ _ => exact Real.log_nonneg (by exact_mod_cast one_le_Ht x)
+
+lemma tangent_x_eq_dupX (x y : ℚ) (h : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x) :
+    tangentSlope x y ^ 2 - 1 - 2 * x = dupX x := by
+  have h2y := two_y_add_one_ne_zero x y h
+  have hF := four_cubic_ne_zero x
+  have hsq : (2 * y + 1) ^ 2 = 4 * x ^ 3 + 4 * x ^ 2 - 8 * x + 1 := by linear_combination 4 * h
+  unfold tangentSlope dupX
+  rw [div_pow, hsq, eq_div_iff hF, sub_mul, sub_mul, div_mul_cancel₀ _ hF]
+  ring
+
+lemma lam_double (x y : ℚ) (h : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x) :
+    lam (Pt389.aff x y h + Pt389.aff x y h) = Real.log (Ht (dupX x)) := by
+  show lam (addPtTotal _ _) = _
+  rw [addPtTotal_tangent h h (two_y_add_one_ne_zero x y h)]
+  simp only [lam]
+  rw [tangent_x_eq_dupX x y h]
+
+/-- `|λ(2P) - 4λ(P)| ≤ log 1728`. -/
+theorem lam_two_sub (P : Pt389) : |lam (P + P) - 4 * lam P| ≤ Real.log 1728 := by
+  have hC : 0 ≤ Real.log 1728 := Real.log_nonneg (by norm_num)
+  cases P with
+  | inf =>
+      show |lam (addPtTotal .inf .inf) - 4 * lam .inf| ≤ _
+      simp [addPtTotal, lam, hC]
+  | aff x y h =>
+      rw [lam_double x y h]
+      simp only [lam]
+      have hF := four_cubic_ne_zero x
+      have hpos1 : (0 : ℝ) < (Ht x : ℝ) := by exact_mod_cast one_le_Ht x
+      have hpos2 : (0 : ℝ) < (Ht (dupX x) : ℝ) := by exact_mod_cast one_le_Ht (dupX x)
+      have up : ((Ht (dupX x) : ℤ) : ℝ) ≤ ((17 * (Ht x : ℤ) ^ 4 : ℤ) : ℝ) := by
+        exact_mod_cast Ht_dupX_le x hF
+      have lo : (((Ht x : ℤ) ^ 4 : ℤ) : ℝ) ≤ ((1728 * (Ht (dupX x) : ℤ) : ℤ) : ℝ) := by
+        exact_mod_cast Ht_pow_le_dupX x hF
+      push_cast at up lo
+      have hp4 : Real.log ((Ht x : ℝ) ^ 4) = 4 * Real.log (Ht x) := by
+        rw [Real.log_pow]; norm_num
+      have l1 : Real.log (Ht (dupX x)) ≤ Real.log 17 + 4 * Real.log (Ht x) := by
+        rw [← hp4, ← Real.log_mul (by norm_num) (by positivity)]
+        exact Real.log_le_log hpos2 up
+      have l2 : 4 * Real.log (Ht x) ≤ Real.log 1728 + Real.log (Ht (dupX x)) := by
+        rw [← hp4, ← Real.log_mul (by norm_num) (by positivity)]
+        exact Real.log_le_log (by positivity) lo
+      have l3 : Real.log 17 ≤ Real.log 1728 := Real.log_le_log (by norm_num) (by norm_num)
+      rw [abs_le]; constructor <;> linarith
+
+/-! ## Néron–Tate canonical height `ĥ(P) = lim λ(2ⁿP)/4ⁿ` -/
+
+def dbl (P : Pt389) : Pt389 := P + P
+
+noncomputable def tateSeq (P : Pt389) (n : ℕ) : ℝ := lam (dbl^[n] P) / 4 ^ n
+
+lemma tateSeq_dist (P : Pt389) (n : ℕ) :
+    dist (tateSeq P n) (tateSeq P (n + 1)) ≤ (Real.log 1728 / 4) * (1 / 4) ^ n := by
+  rw [Real.dist_eq, tateSeq, tateSeq, Function.iterate_succ_apply']
+  have hd := lam_two_sub (dbl^[n] P)
+  have h4 : (0 : ℝ) < 4 ^ n := by positivity
+  have e : lam (dbl^[n] P) / 4 ^ n - lam (dbl (dbl^[n] P)) / 4 ^ (n + 1) =
+      -(lam (dbl^[n] P + dbl^[n] P) - 4 * lam (dbl^[n] P)) / 4 ^ (n + 1) := by
+    simp only [dbl]; field_simp; ring
+  rw [e, abs_div, abs_neg, abs_of_pos (by positivity : (0 : ℝ) < 4 ^ (n + 1))]
+  rw [div_le_iff₀ (by positivity)]
+  calc _ ≤ Real.log 1728 := hd
+    _ = Real.log 1728 / 4 * (1 / 4) ^ n * 4 ^ (n + 1) := by
+        have hab : (1 / 4 : ℝ) ^ n * 4 ^ n = 1 := by rw [← mul_pow]; norm_num
+        rw [pow_succ]; linear_combination (-Real.log 1728) * hab
+
+lemma tateSeq_cauchy (P : Pt389) : CauchySeq (tateSeq P) :=
+  cauchySeq_of_le_geometric (1 / 4) _ (by norm_num) (tateSeq_dist P)
+
+/-- The **Néron–Tate canonical height** on `389a1`. -/
+noncomputable def hhat (P : Pt389) : ℝ := Filter.limUnder Filter.atTop (tateSeq P)
+
+lemma tendsto_hhat (P : Pt389) :
+    Filter.Tendsto (tateSeq P) Filter.atTop (nhds (hhat P)) :=
+  (tateSeq_cauchy P).tendsto_limUnder
+
+/-- `|ĥ(P) - λ(P)| ≤ (log 1728)/3 = log 12`. -/
+theorem hhat_sub_lam (P : Pt389) : |hhat P - lam P| ≤ Real.log 1728 / 3 := by
+  have := dist_le_of_le_geometric_of_tendsto₀ (1 / 4) _ (by norm_num) (tateSeq_dist P)
+    (tendsto_hhat P)
+  rw [Real.dist_eq, abs_sub_comm] at this
+  simp only [tateSeq, Function.iterate_zero, id, pow_zero, div_one] at this
+  calc _ ≤ _ := this
+    _ = Real.log 1728 / 3 := by norm_num; ring
+
+lemma log1728_div3 : Real.log 1728 / 3 = Real.log 12 := by
+  rw [show (1728 : ℝ) = 12 ^ 3 by norm_num, Real.log_pow]; push_cast; ring
+
+/-- `ĥ(2P) = 4 ĥ(P)`. -/
+theorem hhat_two (P : Pt389) : hhat (P + P) = 4 * hhat P := by
+  have h1 : Filter.Tendsto (fun n => 4 * tateSeq P (n + 1)) Filter.atTop (nhds (4 * hhat P)) :=
+    ((tendsto_hhat P).comp (Filter.tendsto_add_atTop_nat 1)).const_mul 4
+  have h2 : (fun n => 4 * tateSeq P (n + 1)) = tateSeq (P + P) := by
+    funext n
+    simp only [tateSeq, Function.iterate_succ_apply]
+    show 4 * (lam (dbl^[n] (dbl P)) / 4 ^ (n + 1)) = lam (dbl^[n] (dbl P)) / 4 ^ n
+    rw [pow_succ]; field_simp
+  rw [h2] at h1
+  exact tendsto_nhds_unique (tendsto_hhat (P + P)) h1
+
+theorem hhat_nonneg (P : Pt389) : 0 ≤ hhat P :=
+  ge_of_tendsto' (tendsto_hhat P) fun n => div_nonneg (lam_nonneg _) (by positivity)
+
+/-! ## Torsion has canonical height zero -/
+
+lemma dbl_iterate_eq_nsmul (P : Pt389) (n : ℕ) : dbl^[n] P = (2 ^ n) • P := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+      rw [Function.iterate_succ_apply', ih, dbl, ← add_nsmul, pow_succ, mul_two]
+
+lemma nsmul_mod (P : Pt389) {m : ℕ} (hm : m • P = 0) (k : ℕ) : k • P = (k % m) • P := by
+  conv_lhs => rw [← Nat.mod_add_div k m]
+  rw [add_nsmul, mul_nsmul, hm, nsmul_zero, add_zero]
+
+theorem hhat_eq_zero_of_torsion (P : Pt389) {m : ℕ} (hm0 : 0 < m) (hm : m • P = 0) :
+    hhat P = 0 := by
+  set B : ℝ := ∑ k ∈ Finset.range m, lam (k • P)
+  have hbound : ∀ n, tateSeq P n ≤ B * (1 / 4) ^ n := by
+    intro n
+    have hk : (2 ^ n % m) ∈ Finset.range m := Finset.mem_range.mpr (Nat.mod_lt _ hm0)
+    have hle : lam ((2 ^ n % m) • P) ≤ B :=
+      Finset.single_le_sum (f := fun k => lam (k • P)) (fun k _ => lam_nonneg _) hk
+    rw [tateSeq, dbl_iterate_eq_nsmul, nsmul_mod P hm, div_eq_mul_inv, one_div, inv_pow]
+    exact mul_le_mul_of_nonneg_right hle (by positivity)
+  have hlim : Filter.Tendsto (fun n => B * (1 / 4 : ℝ) ^ n) Filter.atTop (nhds 0) := by
+    simpa using (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num : (0 : ℝ) ≤ 1 / 4)
+      (by norm_num)).const_mul B
+  have hz : Filter.Tendsto (tateSeq P) Filter.atTop (nhds 0) :=
+    tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hlim
+      (fun n => div_nonneg (lam_nonneg _) (by positivity)) hbound
+  exact tendsto_nhds_unique (tendsto_hhat P) hz
+
+/-- Points of canonical height `0` have `H(x) ≤ 12`. -/
+theorem Ht_le_12_of_hhat_zero (x y : ℚ) (h : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x)
+    (h0 : hhat (.aff x y h) = 0) : Ht x ≤ 12 := by
+  have := hhat_sub_lam (.aff x y h)
+  rw [h0, log1728_div3] at this
+  simp only [lam, zero_sub, abs_neg] at this
+  have hpos : (0 : ℝ) < Ht x := by exact_mod_cast one_le_Ht x
+  rw [abs_of_nonneg (Real.log_nonneg (by exact_mod_cast one_le_Ht x))] at this
+  have : (Ht x : ℝ) ≤ 12 := (Real.log_le_log_iff hpos (by norm_num)).mp this
+  exact_mod_cast this
+
+/-- Finite certificate: every `x` with `H(x) ≤ 12` has `H(x(2P)) > 12` or `H(x(4P)) > 12`. -/
+theorem small_height_check : ∀ i : Fin 25, ∀ j : Fin 12,
+    12 < Ht (dupX (((i : ℤ) - 12 : ℤ) / ((j : ℕ) + 1 : ℕ))) ∨
+      12 < Ht (dupX (dupX (((i : ℤ) - 12 : ℤ) / ((j : ℕ) + 1 : ℕ)))) := by
+  decide +kernel
+
+theorem small_height_check' (x : ℚ) (hx : Ht x ≤ 12) :
+    12 < Ht (dupX x) ∨ 12 < Ht (dupX (dupX x)) := by
+  have hn : x.num.natAbs ≤ 12 := le_trans (le_max_left _ _) hx
+  have hd : x.den ≤ 12 := le_trans (le_max_right _ _) hx
+  have hd1 := x.den_pos
+  have hn' : -12 ≤ x.num ∧ x.num ≤ 12 := by omega
+  have key := small_height_check ⟨(x.num + 12).toNat, by omega⟩ ⟨x.den - 1, by omega⟩
+  have e1 : (((x.num + 12).toNat : ℤ) - 12 : ℤ) = x.num := by omega
+  have e2 : ((x.den - 1 : ℕ) + 1 : ℕ) = x.den := by omega
+  rw [e1, e2, Rat.num_div_den] at key
+  exact key
+
+lemma exists_aff_of_x {x₃ y₃ x' : ℚ} (p : y₃ ^ 2 + y₃ = x₃ ^ 3 + x₃ ^ 2 - 2 * x₃)
+    (hx : x₃ = x') : ∃ h', Pt389.aff x₃ y₃ p = Pt389.aff x' y₃ h' := by
+  subst hx; exact ⟨p, rfl⟩
+
+/-- `2(x, y) = (dupX x, y')`. -/
+lemma double_aff (x y : ℚ) (h : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x) :
+    ∃ y' h', Pt389.aff x y h + Pt389.aff x y h = Pt389.aff (dupX x) y' h' := by
+  show ∃ y' h', addPtTotal _ _ = _
+  rw [addPtTotal_tangent h h (two_y_add_one_ne_zero x y h)]
+  obtain ⟨h', e⟩ := exists_aff_of_x (tangent_onCurve h (two_y_add_one_ne_zero x y h))
+    (tangent_x_eq_dupX x y h)
+  exact ⟨_, h', e⟩
+
+/-- **`E(ℚ)_tors = 0` for `389a1`**, unconditionally. -/
+theorem torsion_trivial (P : Pt389) {m : ℕ} (hm0 : 0 < m) (hm : m • P = 0) : P = 0 := by
+  have hm2 : m • (P + P) = 0 := by rw [nsmul_add, hm, add_zero]
+  have hm4 : m • ((P + P) + (P + P)) = 0 := by rw [nsmul_add, hm2, add_zero]
+  cases P with
+  | inf => rfl
+  | aff x y h =>
+      exfalso
+      have hx := Ht_le_12_of_hhat_zero x y h (hhat_eq_zero_of_torsion _ hm0 hm)
+      obtain ⟨y2, h2, e2⟩ := double_aff x y h
+      rw [e2] at hm2 hm4
+      have hx2 := Ht_le_12_of_hhat_zero _ _ h2 (hhat_eq_zero_of_torsion _ hm0 hm2)
+      obtain ⟨y4, h4, e4⟩ := double_aff (dupX x) y2 h2
+      rw [e4] at hm4
+      have hx4 := Ht_le_12_of_hhat_zero _ _ h4 (hhat_eq_zero_of_torsion _ hm0 hm4)
+      rcases small_height_check' x hx with c | c <;> omega
+
+/-! ## Certified canonical heights and a genuine `HeightPairing389` witness -/
+
+lemma iter_aff (k : ℕ) : ∀ (x y : ℚ) (h : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x),
+    ∃ y' h', dbl^[k] (Pt389.aff x y h) = Pt389.aff (dupX^[k] x) y' h' := by
+  induction k with
+  | zero => intro x y h; exact ⟨y, h, rfl⟩
+  | succ k ih =>
+      intro x y h
+      obtain ⟨y1, h1, e1⟩ := ih x y h
+      obtain ⟨y2, h2, e2⟩ := double_aff _ y1 h1
+      obtain ⟨h3, e3⟩ := exists_aff_of_x h2 (Function.iterate_succ_apply' dupX k x).symm
+      refine ⟨y2, h3, ?_⟩
+      rw [Function.iterate_succ_apply', e1]
+      exact e2.trans e3
+
+lemma hhat_iter (P : Pt389) (k : ℕ) : hhat (dbl^[k] P) = 4 ^ k * hhat P := by
+  induction k with
+  | zero => simp
+  | succ k ih => rw [Function.iterate_succ_apply', dbl, hhat_two, ih, pow_succ]; ring
+
+lemma log12_le : Real.log 12 ≤ 4 * Real.log 2 := by
+  rw [← Real.log_rpow (by norm_num)]
+  exact Real.log_le_log (by norm_num) (by norm_num)
+
+/-- Interval for `ĥ(P)` from the exact bit length of `H(x(2ᵏP))`. -/
+theorem hhat_bounds (x y : ℚ) (h : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x) (k m : ℕ)
+    (hlo : 2 ^ m ≤ Ht (dupX^[k] x)) (hhi : Ht (dupX^[k] x) < 2 ^ (m + 1)) :
+    ((m : ℝ) - 4) * Real.log 2 / 4 ^ k ≤ hhat (.aff x y h) ∧
+      hhat (.aff x y h) ≤ ((m : ℝ) + 5) * Real.log 2 / 4 ^ k := by
+  obtain ⟨y', h', e⟩ := iter_aff k x y h
+  have hb := hhat_sub_lam (dbl^[k] (.aff x y h))
+  rw [hhat_iter, e, log1728_div3] at hb
+  simp only [lam] at hb
+  have h12 := log12_le
+  have hpos : (0 : ℝ) < Ht (dupX^[k] x) := by exact_mod_cast one_le_Ht _
+  have l1 : (m : ℝ) * Real.log 2 ≤ Real.log (Ht (dupX^[k] x)) := by
+    rw [← Real.log_pow]
+    exact Real.log_le_log (by positivity) (by exact_mod_cast hlo)
+  have l2 : Real.log (Ht (dupX^[k] x)) ≤ ((m : ℝ) + 1) * Real.log 2 := by
+    rw [show ((m : ℝ) + 1) = ((m + 1 : ℕ) : ℝ) by push_cast; ring, ← Real.log_pow]
+    exact Real.log_le_log hpos (by exact_mod_cast hhi.le)
+  have h4 : (0 : ℝ) < 4 ^ k := by positivity
+  rw [abs_le] at hb
+  constructor
+  · rw [div_le_iff₀ h4]; linarith
+  · rw [le_div_iff₀ h4]; linarith
+
+theorem bits_P0 : 2 ^ 120 ≤ Ht (dupX^[4] 0) ∧ Ht (dupX^[4] 0) < 2 ^ 121 := by decide +kernel
+theorem bits_Q1 : 2 ^ 175 ≤ Ht (dupX^[4] 1) ∧ Ht (dupX^[4] 1) < 2 ^ 176 := by decide +kernel
+set_option exponentiation.threshold 400 in
+theorem bits_S : 2 ^ 339 ≤ Ht (dupX^[4] (-2)) ∧ Ht (dupX^[4] (-2)) < 2 ^ 340 := by decide +kernel
+
+theorem hhat_P0_bounds : 116 * Real.log 2 / 256 ≤ hhat P0 ∧ hhat P0 ≤ 125 * Real.log 2 / 256 := by
+  have := hhat_bounds 0 0 (by norm_num) 4 120 bits_P0.1 bits_P0.2
+  change 116 * Real.log 2 / 256 ≤ hhat (.aff 0 0 _) ∧ hhat (.aff 0 0 _) ≤ 125 * Real.log 2 / 256
+  norm_num at this ⊢; exact ⟨by linarith [this.1], by linarith [this.2]⟩
+
+theorem hhat_Q1_bounds : 171 * Real.log 2 / 256 ≤ hhat Q1 ∧ hhat Q1 ≤ 180 * Real.log 2 / 256 := by
+  have := hhat_bounds 1 0 (by norm_num) 4 175 bits_Q1.1 bits_Q1.2
+  change 171 * Real.log 2 / 256 ≤ hhat (.aff 1 0 _) ∧ hhat (.aff 1 0 _) ≤ 180 * Real.log 2 / 256
+  norm_num at this ⊢; exact ⟨by linarith [this.1], by linarith [this.2]⟩
+
+set_option exponentiation.threshold 400 in
+theorem hhat_P0Q1_bounds :
+    335 * Real.log 2 / 256 ≤ hhat (P0 + Q1) ∧ hhat (P0 + Q1) ≤ 344 * Real.log 2 / 256 := by
+  have e : P0 + Q1 = P0PlusQ1 := addPtTotal_P0_Q1
+  rw [e]
+  have := hhat_bounds (-2) (-1) (by norm_num) 4 339 bits_S.1 bits_S.2
+  change 335 * Real.log 2 / 256 ≤ hhat (.aff (-2) (-1) _) ∧
+    hhat (.aff (-2) (-1) _) ≤ 344 * Real.log 2 / 256
+  norm_num at this ⊢; exact ⟨by linarith [this.1], by linarith [this.2]⟩
+
+/-- The Néron–Tate pairing `⟨P, Q⟩ = (ĥ(P+Q) - ĥ(P) - ĥ(Q)) / 2`. -/
+noncomputable def ntPair (P Q : Pt389) : ℝ := (hhat (P + Q) - hhat P - hhat Q) / 2
+
+/-- **A genuine `HeightPairing389` witness** built from the actual canonical heights of
+`P0 = (0,0)` and `Q1 = (1,0)`, with certified positivity and strict Cauchy–Schwarz. -/
+noncomputable def heightPairing389 : BSD389Obligations.HeightPairing389 where
+  hP := hhat P0
+  hQ := hhat Q1
+  hPQ := ntPair P0 Q1
+  hP_pos := by
+    have := hhat_P0_bounds.1; have := Real.log_pos (by norm_num : (1 : ℝ) < 2)
+    linarith [show (0 : ℝ) < 116 * Real.log 2 / 256 by positivity]
+  hQ_pos := by
+    have := hhat_Q1_bounds.1; have := Real.log_pos (by norm_num : (1 : ℝ) < 2)
+    linarith [show (0 : ℝ) < 171 * Real.log 2 / 256 by positivity]
+  strict_cs := by
+    have t := Real.log_pos (by norm_num : (1 : ℝ) < 2)
+    obtain ⟨a1, a2⟩ := hhat_P0_bounds
+    obtain ⟨b1, b2⟩ := hhat_Q1_bounds
+    obtain ⟨c1, c2⟩ := hhat_P0Q1_bounds
+    unfold ntPair
+    have pq1 : 0 ≤ (hhat (P0 + Q1) - hhat P0 - hhat Q1) / 2 := by linarith
+    have pq2 : (hhat (P0 + Q1) - hhat P0 - hhat Q1) / 2 ≤ 57 * Real.log 2 / 512 := by linarith
+    have hp : 116 * Real.log 2 / 256 * (171 * Real.log 2 / 256) ≤ hhat P0 * hhat Q1 :=
+      mul_le_mul a1 b1 (by positivity) (by linarith)
+    nlinarith [mul_le_mul pq2 pq2 pq1 (by positivity)]
+
+/-- Certified regulator lower bound: `Reg(P0, Q1) > 0.13`. -/
+theorem regulator_gt :
+    (13 / 100 : ℝ) < BSD389Obligations.gramRegulator heightPairing389 := by
+  have t1 := Real.log_two_gt_d9
+  have := Real.log_pos (by norm_num : (1 : ℝ) < 2)
+  obtain ⟨a1, a2⟩ := hhat_P0_bounds
+  obtain ⟨b1, b2⟩ := hhat_Q1_bounds
+  obtain ⟨c1, c2⟩ := hhat_P0Q1_bounds
+  show (13 / 100 : ℝ) < hhat P0 * hhat Q1 - ((hhat (P0 + Q1) - hhat P0 - hhat Q1) / 2) ^ 2
+  have pq1 : 0 ≤ (hhat (P0 + Q1) - hhat P0 - hhat Q1) / 2 := by linarith
+  have pq2 : (hhat (P0 + Q1) - hhat P0 - hhat Q1) / 2 ≤ 57 * Real.log 2 / 512 := by linarith
+  have hp : 116 * Real.log 2 / 256 * (171 * Real.log 2 / 256) ≤ hhat P0 * hhat Q1 :=
+    mul_le_mul a1 b1 (by positivity) (by linarith)
+  nlinarith [mul_le_mul pq2 pq2 pq1 (by positivity)]
+
+end Height389
+
+namespace Height389
+open GroupLaw389
+
+/-- **Unconditional arithmetic of `389a1` proved in this file.** -/
+theorem summary :
+    (∃ f : ℤ × ℤ →+ curve389.toAffine.Point, Function.Injective f) ∧
+    (∀ P : Pt389, ∀ m : ℕ, 0 < m → m • P = 0 → P = 0) ∧
+    (13 / 100 : ℝ) < BSD389Obligations.gramRegulator heightPairing389 :=
+  ⟨Descent389.rank_ge_two, fun P _ hm0 hm => torsion_trivial P hm0 hm, regulator_gt⟩
+
+end Height389
+
+/-! # Verified rational interval enclosures for `exp` (kernel-checked by reflection) -/
+
+namespace Ivl
+
+open Finset
+
+/-- Taylor polynomial `∑_{m<K} r^m/m!` in `ℚ`. -/
+def taylor (r : ℚ) (K : ℕ) : ℚ := ∑ m ∈ range K, r ^ m / (m.factorial : ℚ)
+
+/-- Remainder bound `|r|^K (K+1)/(K!·K)`. -/
+def remB (r : ℚ) (K : ℕ) : ℚ := |r| ^ K * ((K + 1 : ℚ) / ((K.factorial : ℚ) * K))
+
+lemma expSmall_sound (r : ℚ) (hr : |r| ≤ 1) (K : ℕ) (hK : 0 < K) :
+    ((taylor r K - remB r K : ℚ) : ℝ) ≤ Real.exp r ∧
+      Real.exp r ≤ ((taylor r K + remB r K : ℚ) : ℝ) := by
+  have hr' : |(r : ℝ)| ≤ 1 := by exact_mod_cast hr
+  have hb := Real.exp_bound hr' hK
+  have e1 : ((taylor r K : ℚ) : ℝ) = ∑ m ∈ range K, (r : ℝ) ^ m / (m.factorial : ℝ) := by
+    simp [taylor]
+  have e2 : ((remB r K : ℚ) : ℝ) = |(r : ℝ)| ^ K * ((K.succ : ℝ) / ((K.factorial : ℝ) * K)) := by
+    simp [remB]
+  push_cast [e1, e2] at *
+  rw [abs_le] at hb
+  constructor <;> linarith [hb.1, hb.2]
+
+/-- Round down / up to denominator `D`. -/
+def rdn (q : ℚ) (D : ℕ) : ℚ := (⌊q * D⌋ : ℚ) / D
+def rup (q : ℚ) (D : ℕ) : ℚ := (⌈q * D⌉ : ℚ) / D
+
+lemma rdn_le (q : ℚ) {D : ℕ} (hD : 0 < D) : rdn q D ≤ q := by
+  unfold rdn; rw [div_le_iff₀ (by exact_mod_cast hD)]; exact Int.floor_le _
+
+lemma le_rup (q : ℚ) {D : ℕ} (hD : 0 < D) : q ≤ rup q D := by
+  unfold rup; rw [le_div_iff₀ (by exact_mod_cast hD)]; exact Int.le_ceil _
+
+/-- Interval for `exp r`: scale by `2^-k`, Taylor, then square `k` times with outward rounding. -/
+def expIv (r : ℚ) (k K D : ℕ) : ℚ × ℚ :=
+  let s := r / 2 ^ k
+  let lo0 := taylor s K - remB s K
+  let hi0 := taylor s K + remB s K
+  (Nat.iterate (fun a => rdn (a * a) D) k (max lo0 0), Nat.iterate (fun a => rup (a * a) D) k hi0)
+
+lemma sq_step {lo hi : ℚ} {a : ℝ} (h0 : 0 ≤ lo) (hlo : (lo : ℝ) ≤ a) (hhi : a ≤ (hi : ℝ))
+    {D : ℕ} (hD : 0 < D) :
+    ((rdn (lo * lo) D : ℚ) : ℝ) ≤ a * a ∧ a * a ≤ ((rup (hi * hi) D : ℚ) : ℝ) := by
+  have hl0 : (0 : ℝ) ≤ lo := by exact_mod_cast h0
+  have hlo2 : ((lo * lo : ℚ) : ℝ) ≤ a * a := by push_cast; nlinarith
+  have hhi2 : a * a ≤ ((hi * hi : ℚ) : ℝ) := by push_cast; nlinarith
+  constructor
+  · exact le_trans (by exact_mod_cast rdn_le _ hD) hlo2
+  · exact le_trans hhi2 (by exact_mod_cast le_rup _ hD)
+
+lemma iter_sound (k : ℕ) {D : ℕ} (hD : 0 < D) :
+    ∀ (lo hi : ℚ) (a : ℝ), 0 ≤ lo → (lo : ℝ) ≤ a → a ≤ (hi : ℝ) →
+      ((Nat.iterate (fun b => rdn (b * b) D) k lo : ℚ) : ℝ) ≤ a ^ (2 ^ k) ∧
+        a ^ (2 ^ k) ≤ ((Nat.iterate (fun b => rup (b * b) D) k hi : ℚ) : ℝ) := by
+  induction k with
+  | zero => intro lo hi a _ h1 h2; simpa using ⟨h1, h2⟩
+  | succ k ih =>
+      intro lo hi a h0 h1 h2
+      have hs := sq_step h0 h1 h2 hD
+      have h0' : 0 ≤ rdn (lo * lo) D := by
+        unfold rdn; apply div_nonneg _ (by positivity)
+        exact_mod_cast Int.floor_nonneg.mpr (by positivity)
+      have := ih _ _ (a * a) h0' hs.1 hs.2
+      have e : a ^ 2 ^ (k + 1) = (a * a) ^ 2 ^ k := by rw [pow_succ, pow_mul]; ring
+      rw [Function.iterate_succ_apply, Function.iterate_succ_apply, e]
+      exact this
+
+theorem expIv_sound (r : ℚ) (k K D : ℕ) (hK : 0 < K) (hD : 0 < D)
+    (hs : |r / 2 ^ k| ≤ 1) :
+    (((expIv r k K D).1 : ℚ) : ℝ) ≤ Real.exp r ∧ Real.exp r ≤ (((expIv r k K D).2 : ℚ) : ℝ) := by
+  have hb := expSmall_sound (r / 2 ^ k) hs K hK
+  have hexp : Real.exp r = Real.exp ((r / 2 ^ k : ℚ) : ℝ) ^ (2 ^ k) := by
+    rw [← Real.exp_natCast_mul]; push_cast; field_simp
+  have hlo : ((max (taylor (r / 2 ^ k) K - remB (r / 2 ^ k) K) 0 : ℚ) : ℝ) ≤
+      Real.exp ((r / 2 ^ k : ℚ) : ℝ) := by
+    rw [Rat.cast_max, Rat.cast_zero]; exact max_le hb.1 (Real.exp_pos _).le
+  have := iter_sound k hD _ _ _ (le_max_right _ _) hlo hb.2
+  rw [hexp]
+  exact this
+
+/-- Sanity check: `e^(-5)` ∈ [0.006737, 0.006738] (true value 0.0067379…). -/
+example : (6737 / 1000000 : ℝ) ≤ Real.exp (-5) ∧ Real.exp (-5) ≤ 6738 / 1000000 := by
+  have h := expIv_sound (-5) 3 12 1000000000000 (by norm_num) (by norm_num) (by norm_num)
+  have c : (6737 / 1000000 : ℚ) ≤ (expIv (-5) 3 12 1000000000000).1 ∧
+      (expIv (-5) 3 12 1000000000000).2 ≤ 6738 / 1000000 := by decide +kernel
+  have c1 := (Rat.cast_le (K := ℝ)).mpr c.1
+  have c2 := (Rat.cast_le (K := ℝ)).mpr c.2
+  have e5 : ((-5 : ℚ) : ℝ) = -5 := by norm_num
+  rw [e5] at h
+  norm_num at c1 c2 ⊢
+  exact ⟨c1.trans h.1, h.2.trans c2⟩
+
+end Ivl
+
 section CheckAxioms
 #print axioms TorsionAndRank389.frobeniusTrace_mod5
 #print axioms TorsionAndRank389.frobeniusTrace_mod11
@@ -2376,4 +3064,17 @@ section CheckAxioms
 #print axioms Descent389.basisPt_mod_two_injective
 #print axioms Descent389.mwMod2_dim_ge_two
 #print axioms Descent389.selmer2Grounded_conclusion
+#print axioms Height389.Ht_dupX_le
+#print axioms Height389.Ht_pow_le_dupX
+#print axioms Height389.lam_two_sub
+#print axioms Height389.hhat_sub_lam
+#print axioms Height389.hhat_two
+#print axioms Height389.hhat_eq_zero_of_torsion
+#print axioms Height389.small_height_check
+#print axioms Height389.torsion_trivial
+#print axioms Height389.bits_S
+#print axioms Height389.heightPairing389
+#print axioms Height389.regulator_gt
+#print axioms Height389.summary
+#print axioms Ivl.expIv_sound
 end CheckAxioms
