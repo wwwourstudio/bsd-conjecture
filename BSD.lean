@@ -1706,6 +1706,616 @@ theorem Rank2WedgeModel.generators_ne_of_base_nontrivial {N p : ℕ}
 
 end HigherRankEulerSystem389
 
+namespace Descent389
+
+open GroupLaw389
+
+/-! ## The cubic field `K = ℚ(β)`, `β³ = β² + 9β - 11` -/
+
+structure CubicQ where
+  c0 : ℚ
+  c1 : ℚ
+  c2 : ℚ
+
+@[ext]
+lemma CubicQ.ext {x y : CubicQ} (h0 : x.c0 = y.c0) (h1 : x.c1 = y.c1) (h2 : x.c2 = y.c2) :
+    x = y := by
+  cases x; cases y; cases h0; cases h1; cases h2; rfl
+
+namespace CubicQ
+
+def zero : CubicQ := ⟨0, 0, 0⟩
+def one : CubicQ := ⟨1, 0, 0⟩
+def add (x y : CubicQ) : CubicQ := ⟨x.c0 + y.c0, x.c1 + y.c1, x.c2 + y.c2⟩
+def neg (x : CubicQ) : CubicQ := ⟨-x.c0, -x.c1, -x.c2⟩
+
+/-- Same multiplication table as `LocalKummer389.mul`, over `ℚ`. -/
+def mul (x y : CubicQ) : CubicQ where
+  c0 := x.c0 * y.c0 - 11 * (x.c1 * y.c2 + x.c2 * y.c1) - 11 * (x.c2 * y.c2)
+  c1 := (x.c0 * y.c1 + x.c1 * y.c0) + 9 * (x.c1 * y.c2 + x.c2 * y.c1) - 2 * (x.c2 * y.c2)
+  c2 := (x.c0 * y.c2 + x.c1 * y.c1 + x.c2 * y.c0) + (x.c1 * y.c2 + x.c2 * y.c1)
+    + 10 * (x.c2 * y.c2)
+
+instance : Zero CubicQ := ⟨zero⟩
+instance : One CubicQ := ⟨one⟩
+instance : Add CubicQ := ⟨add⟩
+instance : Neg CubicQ := ⟨neg⟩
+instance : Sub CubicQ := ⟨fun x y => add x (neg y)⟩
+instance : Mul CubicQ := ⟨mul⟩
+
+@[simp] lemma zero_c0 : (0 : CubicQ).c0 = 0 := rfl
+@[simp] lemma zero_c1 : (0 : CubicQ).c1 = 0 := rfl
+@[simp] lemma zero_c2 : (0 : CubicQ).c2 = 0 := rfl
+@[simp] lemma one_c0 : (1 : CubicQ).c0 = 1 := rfl
+@[simp] lemma one_c1 : (1 : CubicQ).c1 = 0 := rfl
+@[simp] lemma one_c2 : (1 : CubicQ).c2 = 0 := rfl
+@[simp] lemma add_c0 (x y : CubicQ) : (x + y).c0 = x.c0 + y.c0 := rfl
+@[simp] lemma add_c1 (x y : CubicQ) : (x + y).c1 = x.c1 + y.c1 := rfl
+@[simp] lemma add_c2 (x y : CubicQ) : (x + y).c2 = x.c2 + y.c2 := rfl
+@[simp] lemma neg_c0 (x : CubicQ) : (-x).c0 = -x.c0 := rfl
+@[simp] lemma neg_c1 (x : CubicQ) : (-x).c1 = -x.c1 := rfl
+@[simp] lemma neg_c2 (x : CubicQ) : (-x).c2 = -x.c2 := rfl
+@[simp] lemma mul_c0 (x y : CubicQ) : (x * y).c0 =
+    x.c0 * y.c0 - 11 * (x.c1 * y.c2 + x.c2 * y.c1) - 11 * (x.c2 * y.c2) := rfl
+@[simp] lemma mul_c1 (x y : CubicQ) : (x * y).c1 =
+    (x.c0 * y.c1 + x.c1 * y.c0) + 9 * (x.c1 * y.c2 + x.c2 * y.c1) - 2 * (x.c2 * y.c2) := rfl
+@[simp] lemma mul_c2 (x y : CubicQ) : (x * y).c2 =
+    (x.c0 * y.c2 + x.c1 * y.c1 + x.c2 * y.c0) + (x.c1 * y.c2 + x.c2 * y.c1)
+      + 10 * (x.c2 * y.c2) := rfl
+
+instance : CommRing CubicQ where
+  add_comm _ _ := by ext <;> simp <;> ring
+  add_assoc _ _ _ := by ext <;> simp <;> ring
+  zero_add _ := by ext <;> simp
+  add_zero _ := by ext <;> simp
+  neg_add_cancel _ := by ext <;> simp
+  sub_eq_add_neg _ _ := rfl
+  nsmul := nsmulRec
+  zsmul := zsmulRec
+  mul_comm _ _ := by ext <;> simp <;> ring
+  mul_assoc _ _ _ := by ext <;> simp <;> ring
+  one_mul _ := by ext <;> simp
+  mul_one _ := by ext <;> simp
+  zero_mul _ := by ext <;> simp
+  mul_zero _ := by ext <;> simp
+  left_distrib _ _ _ := by ext <;> simp <;> ring
+  right_distrib _ _ _ := by ext <;> simp <;> ring
+
+/-- Coefficientwise inclusion `ℤ[β] → ℚ(β)`. -/
+def ofInt (u : LocalKummer389.CubicZ) : CubicQ := ⟨u.c0, u.c1, u.c2⟩
+
+lemma ofInt_mul (a b : LocalKummer389.CubicZ) :
+    ofInt (LocalKummer389.mul a b) = ofInt a * ofInt b := by
+  ext <;> simp [ofInt, LocalKummer389.mul]
+
+lemma ofInt_injective : Function.Injective ofInt := by
+  intro a b h
+  have h0 := congrArg CubicQ.c0 h
+  have h1 := congrArg CubicQ.c1 h
+  have h2 := congrArg CubicQ.c2 h
+  simp only [ofInt, Int.cast_inj] at h0 h1 h2
+  exact LocalKummer389.CubicZ.ext h0 h1 h2
+
+end CubicQ
+
+open CubicQ
+
+/-! ## The 2-descent map `δ(x, y) = x - θ`, `θ = (β - 1)/2`
+
+`θ` is a root of `4X³ + 4X² - 8X + 1`, i.e. of `(2y+1)² = 4x³ + 4x² - 8x + 1`. -/
+
+/-- `x - θ = (x + 1/2) - β/2`. -/
+def e (x : ℚ) : CubicQ := ⟨x + 1 / 2, -1 / 2, 0⟩
+
+/-- The descent map `E(ℚ) → K`, with `δ(O) = 1`. -/
+def δ : Pt389 → CubicQ
+  | .inf => 1
+  | .aff x _ _ => e x
+
+/-- Line identity: if `(x₁,y₁)` lies on the curve and on the line of slope `m` through it,
+and the second intersection `x₂` satisfies the Vieta relation `hQ`, then
+`(x₁-θ)(x₂-θ)(x₃-θ)` is the square of `mθ + c + 1/2`, `c = y₁ - m x₁`. -/
+lemma line_sq (x₁ x₂ y₁ m : ℚ) (h₁ : y₁ ^ 2 + y₁ = x₁ ^ 3 + x₁ ^ 2 - 2 * x₁)
+    (hQ : x₁ ^ 2 + x₁ * x₂ + x₂ ^ 2 + (1 - m ^ 2) * (x₁ + x₂)
+      + (-2 - 2 * m * (y₁ - m * x₁) - m) = 0) :
+    e x₁ * e x₂ * e (m ^ 2 - 1 - x₁ - x₂) =
+      (⟨-m / 2 + (y₁ - m * x₁) + 1 / 2, m / 2, 0⟩ : CubicQ) *
+        ⟨-m / 2 + (y₁ - m * x₁) + 1 / 2, m / 2, 0⟩ := by
+  ext <;> simp only [e, mul_c0, mul_c1, mul_c2]
+  · linear_combination (-1 : ℚ) * h₁ + (-(2 * x₁ + 1) / 2) * hQ
+  · linear_combination (1 / 2 : ℚ) * hQ
+  · ring
+
+/-- Vieta relation for the chord through two curve points with distinct `x`. -/
+lemma chord_vieta {x₁ y₁ x₂ y₂ m : ℚ} (h₁ : y₁ ^ 2 + y₁ = x₁ ^ 3 + x₁ ^ 2 - 2 * x₁)
+    (h₂ : y₂ ^ 2 + y₂ = x₂ ^ 3 + x₂ ^ 2 - 2 * x₂) (hsub : x₂ - x₁ ≠ 0)
+    (hm : m * (x₂ - x₁) = y₂ - y₁) :
+    x₁ ^ 2 + x₁ * x₂ + x₂ ^ 2 + (1 - m ^ 2) * (x₁ + x₂)
+      + (-2 - 2 * m * (y₁ - m * x₁) - m) = 0 := by
+  have hprod : (x₂ - x₁) * (x₁ ^ 2 + x₁ * x₂ + x₂ ^ 2 + (1 - m ^ 2) * (x₁ + x₂)
+      + (-2 - 2 * m * (y₁ - m * x₁) - m)) = 0 := by
+    linear_combination h₁ - h₂ + (m * x₁ - m * x₂ - y₁ - y₂ - 1) * hm
+  exact (mul_eq_zero.mp hprod).resolve_left hsub
+
+/-- **`δ` is a homomorphism modulo squares**: `δ(P) δ(Q) δ(P+Q) ∈ K²`. -/
+theorem delta_add (P Q : Pt389) : IsSquare (δ P * δ Q * δ (P + Q)) := by
+  show IsSquare (δ P * δ Q * δ (addPtTotal P Q))
+  cases P with
+  | inf => exact ⟨δ Q, by simp [δ, addPtTotal]⟩
+  | aff x₁ y₁ h₁ =>
+      cases Q with
+      | inf => exact ⟨e x₁, by simp [δ, addPtTotal]⟩
+      | aff x₂ y₂ h₂ =>
+          by_cases hx : x₁ = x₂
+          · subst hx
+            by_cases hy : y₁ = y₂ ∧ 2 * y₁ + 1 ≠ 0
+            · obtain ⟨rfl, h2y⟩ := hy
+              rw [addPtTotal_tangent h₁ h₂ h2y]
+              have hm : tangentSlope x₁ y₁ * (2 * y₁ + 1) = 3 * x₁ ^ 2 + 2 * x₁ - 2 := by
+                unfold tangentSlope; field_simp
+              have hx3 : tangentSlope x₁ y₁ ^ 2 - 1 - 2 * x₁ =
+                  tangentSlope x₁ y₁ ^ 2 - 1 - x₁ - x₁ := by ring
+              simp only [δ]
+              rw [hx3, line_sq x₁ x₁ y₁ _ h₁ (by linear_combination (-1 : ℚ) * hm)]
+              exact IsSquare.mul_self _
+            · rw [addPtTotal_vertical h₁ h₂ hy]
+              exact ⟨e x₁, by simp [δ]⟩
+          · rw [addPtTotal_chord h₁ h₂ hx]
+            have hsub : x₂ - x₁ ≠ 0 := sub_ne_zero.mpr (Ne.symm hx)
+            have hm : chordSlope x₁ y₁ x₂ y₂ * (x₂ - x₁) = y₂ - y₁ := by
+              unfold chordSlope; field_simp
+            simp only [δ]
+            rw [line_sq x₁ x₂ y₁ _ h₁ (chord_vieta h₁ h₂ hsub hm)]
+            exact IsSquare.mul_self _
+
+/-! ## No rational 2-torsion; `δ` lands in `K×` -/
+
+/-- `4x³ + 4x² - 8x + 1` has no rational root (rational root theorem). -/
+theorem four_cubic_ne_zero (x : ℚ) : 4 * x ^ 3 + 4 * x ^ 2 - 8 * x + 1 ≠ 0 := by
+  intro hx
+  set N : ℤ := x.num with hNdef
+  set D : ℕ := x.den with hDdef
+  have hxD : x * (D : ℚ) = N := Rat.mul_den_eq_num x
+  have hq : 4 * (N : ℚ) ^ 3 + 4 * N ^ 2 * D - 8 * N * D ^ 2 + (D : ℚ) ^ 3 = 0 := by
+    linear_combination (D : ℚ) ^ 3 * hx
+      - (4 * ((N : ℚ) ^ 2 + N * x * D + x ^ 2 * D ^ 2) + 4 * D * (N + x * D) - 8 * D ^ 2) * hxD
+  have hint : 4 * N ^ 3 + 4 * N ^ 2 * D - 8 * N * D ^ 2 + (D : ℤ) ^ 3 = 0 := by
+    exact_mod_cast hq
+  have hcop : IsCoprime N (D : ℤ) := by
+    rw [Int.isCoprime_iff_gcd_eq_one]
+    simpa [Int.gcd, hNdef, hDdef] using x.reduced
+  have hNunit : IsUnit N := by
+    have hdvd : N ∣ (D : ℤ) ^ 3 :=
+      ⟨-(4 * N ^ 2 + 4 * N * D - 8 * D ^ 2), by linear_combination hint⟩
+    exact (hcop.pow_right (n := 3)).isUnit_of_dvd' dvd_rfl hdvd
+  have hD4 : (D : ℤ) ∣ 4 := by
+    have hdvd : (D : ℤ) ∣ 4 * N ^ 3 :=
+      ⟨-(4 * N ^ 2 - 8 * N * D + D ^ 2), by linear_combination hint⟩
+    exact (hcop.symm.pow_right (n := 3)).dvd_of_dvd_mul_right hdvd
+  have hDle : D ≤ 4 := by exact_mod_cast Int.le_of_dvd (by norm_num) hD4
+  have hDpos : 0 < D := x.den_pos
+  rcases Int.isUnit_iff.mp hNunit with hN | hN <;> rw [hN] at hint <;>
+    interval_cases D <;> norm_num at hint
+
+/-- Rational points have `2y + 1 ≠ 0`: `E(ℚ)` has no point of order 2. -/
+theorem two_y_add_one_ne_zero (x y : ℚ) (h : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x) :
+    2 * y + 1 ≠ 0 := by
+  intro h2
+  exact four_cubic_ne_zero x (by linear_combination (-4 : ℚ) * h + (2 * y + 1) * h2)
+
+/-- `x - θ` is invertible in `K` for every rational point, with explicit inverse. -/
+theorem e_isUnit (x y : ℚ) (h : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x) : IsUnit (e x) := by
+  have hN : (x + 1 / 2) ^ 3 - (x + 1 / 2) ^ 2 / 2 - 9 * (x + 1 / 2) / 4 + 11 / 8 ≠ 0 := by
+    have heq : (x + 1 / 2) ^ 3 - (x + 1 / 2) ^ 2 / 2 - 9 * (x + 1 / 2) / 4 + 11 / 8 =
+        (2 * y + 1) ^ 2 / 4 := by linear_combination (-1 : ℚ) * h
+    rw [heq]
+    exact div_ne_zero (pow_ne_zero 2 (two_y_add_one_ne_zero x y h)) (by norm_num)
+  set N := (x + 1 / 2) ^ 3 - (x + 1 / 2) ^ 2 / 2 - 9 * (x + 1 / 2) / 4 + 11 / 8 with hNdef
+  refine IsUnit.of_mul_eq_one
+    ⟨((x + 1 / 2) ^ 2 - (x + 1 / 2) / 2 - 9 / 4) / N, (1 / 2) * ((x + 1 / 2) - 1 / 2) / N,
+      (1 / 4) / N⟩ ?_
+  ext <;> simp only [e, mul_c0, mul_c1, mul_c2, one_c0, one_c1, one_c2] <;> field_simp <;>
+    rw [hNdef] <;> ring
+
+theorem delta_isUnit (P : Pt389) : IsUnit (δ P) := by
+  cases P with
+  | inf => exact isUnit_one
+  | aff x y h => exact e_isUnit x y h
+
+lemma isSquare_of_unit_sq_mul {a b : CubicQ} (ha : IsUnit a) (h : IsSquare (a * a * b)) :
+    IsSquare b := by
+  obtain ⟨u, rfl⟩ := ha
+  obtain ⟨r, hr⟩ := h
+  refine ⟨↑u⁻¹ * r, ?_⟩
+  calc b = (↑u⁻¹ * ↑u) * (↑u⁻¹ * ↑u) * b := by simp
+    _ = ↑u⁻¹ * ↑u⁻¹ * (↑u * ↑u * b) := by ring
+    _ = (↑u⁻¹ * r) * (↑u⁻¹ * r) := by rw [hr]; ring
+
+lemma isSquare_of_mul_isSquare {a c : CubicQ} (hc : IsUnit c) (h1 : IsSquare (a * c))
+    (h2 : IsSquare c) : IsSquare a := by
+  obtain ⟨s, rfl⟩ := h2
+  exact isSquare_of_unit_sq_mul (isUnit_of_mul_isUnit_left hc)
+    (by obtain ⟨r, hr⟩ := h1; exact ⟨r, by rw [← hr]; ring⟩)
+
+/-- `δ(2R)` is a square for every `R ∈ E(ℚ)`. -/
+theorem delta_two_mul (R : Pt389) : IsSquare (δ (R + R)) :=
+  isSquare_of_unit_sq_mul (delta_isUnit R) (delta_add R R)
+
+/-- If `δ(P+Q)` is a square then so is `δ(P) δ(Q)`. -/
+theorem delta_mul_of_sum (P Q : Pt389) (h : IsSquare (δ (P + Q))) : IsSquare (δ P * δ Q) :=
+  isSquare_of_mul_isSquare (delta_isUnit _) (delta_add P Q) h
+
+/-- `E(ℚ)[2] = 0`. -/
+theorem no_two_torsion (R : Pt389) (h : R + R = 0) : R = 0 := by
+  cases R with
+  | inf => rfl
+  | aff x y hR =>
+      change addPtTotal _ _ = Pt389.inf at h
+      rw [addPtTotal_tangent hR hR (two_y_add_one_ne_zero x y hR)] at h
+      exact Pt389.noConfusion h
+
+/-! ## Non-squares in `K = ℚ(β)` via residues and descent on denominators -/
+
+open LocalKummer389 (CubicZ residue definingPolynomial residue_mul_sub_mul_residue)
+
+/-- Scalar multiple in `ℤ[β]`. -/
+def scal (n : ℤ) (w : CubicZ) : CubicZ := ⟨n * w.c0, n * w.c1, n * w.c2⟩
+
+lemma mul_scal (a b : ℤ) (w v : CubicZ) :
+    LocalKummer389.mul (scal a w) (scal b v) = scal (a * b) (LocalKummer389.mul w v) := by
+  apply LocalKummer389.CubicZ.ext <;> simp [LocalKummer389.mul, scal] <;> ring
+
+/-- Multiplication of `𝔽_q[β]/(g)` on coordinate triples. -/
+def mulZM (q : ℕ) (s t : ZMod q × ZMod q × ZMod q) : ZMod q × ZMod q × ZMod q :=
+  (s.1 * t.1 - 11 * (s.2.1 * t.2.2 + s.2.2 * t.2.1) - 11 * (s.2.2 * t.2.2),
+   (s.1 * t.2.1 + s.2.1 * t.1) + 9 * (s.2.1 * t.2.2 + s.2.2 * t.2.1) - 2 * (s.2.2 * t.2.2),
+   (s.1 * t.2.2 + s.2.1 * t.2.1 + s.2.2 * t.1) + (s.2.1 * t.2.2 + s.2.2 * t.2.1)
+     + 10 * (s.2.2 * t.2.2))
+
+/-- Reduction `ℤ[β] → 𝔽_q[β]/(g)`. -/
+def toZM (q : ℕ) (w : CubicZ) : ZMod q × ZMod q × ZMod q :=
+  ((w.c0 : ZMod q), (w.c1 : ZMod q), (w.c2 : ZMod q))
+
+lemma toZM_mul (q : ℕ) (x y : CubicZ) :
+    toZM q (LocalKummer389.mul x y) = mulZM q (toZM q x) (toZM q y) := by
+  simp [toZM, mulZM, LocalKummer389.mul]
+
+/-- `𝔽₃[β]/(g)` is reduced (`g ≡ (β+1)(β²+β+2) mod 3` is squarefree). -/
+theorem reduced3 : ∀ t : ZMod 3 × ZMod 3 × ZMod 3, mulZM 3 t t = 0 → t = 0 := by decide +kernel
+
+/-- `𝔽₁₁[β]/(g)` is reduced (`11 ∤ disc g = 2²·389`). -/
+theorem reduced11 : ∀ t : ZMod 11 × ZMod 11 × ZMod 11, mulZM 11 t t = 0 → t = 0 := by decide +kernel
+
+/-- Residue at `β ↦ k` in `ZMod q`. -/
+def resZ (q : ℕ) (k : ℤ) (w : CubicZ) : ZMod q := ((residue w k : ℤ) : ZMod q)
+
+lemma resZ_mul {q : ℕ} {k : ℤ} (hgk : ((definingPolynomial k : ℤ) : ZMod q) = 0)
+    (x y : CubicZ) : resZ q k (LocalKummer389.mul x y) = resZ q k x * resZ q k y := by
+  have h := congrArg (Int.cast : ℤ → ZMod q) (residue_mul_sub_mul_residue x y k)
+  push_cast at h
+  rw [hgk] at h
+  unfold resZ
+  linear_combination h
+
+lemma resZ_scal (q : ℕ) (k n : ℤ) (u : CubicZ) : resZ q k (scal n u) = n * resZ q k u := by
+  simp [resZ, residue, scal]; ring
+
+/-- **Descent on denominators.** If `res_k(u)` is a non-residue mod `q` and `𝔽_q[β]/(g)` is
+reduced, then `w² = d² u` has no solution in `ℤ[β]` with `d > 0`. -/
+theorem no_sq_descent (q : ℕ) [hq : Fact q.Prime] (k : ℤ)
+    (hgk : ((definingPolynomial k : ℤ) : ZMod q) = 0)
+    (hred : ∀ t, mulZM q t t = 0 → t = 0) (u : CubicZ)
+    (hu : ∀ s : ZMod q, s * s ≠ resZ q k u) :
+    ∀ d : ℕ, 0 < d → ∀ w : CubicZ, LocalKummer389.mul w w ≠ scal ((d : ℤ) ^ 2) u := by
+  intro d
+  induction d using Nat.strong_induction_on with
+  | _ d ih =>
+  intro hd w hw
+  by_cases hqd : q ∣ d
+  · obtain ⟨d', rfl⟩ := hqd
+    have hq1 : 1 < q := hq.out.one_lt
+    have hd' : 0 < d' := Nat.pos_of_ne_zero (by rintro rfl; simp at hd)
+    have h0 : mulZM q (toZM q w) (toZM q w) = 0 := by
+      rw [← toZM_mul, hw]
+      simp [toZM, scal]
+    have hw0 := hred _ h0
+    simp only [toZM, Prod.mk_eq_zero, ZMod.intCast_zmod_eq_zero_iff_dvd] at hw0
+    obtain ⟨⟨a0, ha0⟩, ⟨a1, ha1⟩, ⟨a2, ha2⟩⟩ := hw0
+    have hww : w = scal q ⟨a0, a1, a2⟩ := by
+      apply LocalKummer389.CubicZ.ext <;> simp [scal, ha0, ha1, ha2]
+    rw [hww, mul_scal] at hw
+    have hqq : ((q : ℤ) * q) ≠ 0 := by positivity
+    have hw' : LocalKummer389.mul ⟨a0, a1, a2⟩ ⟨a0, a1, a2⟩ = scal ((d' : ℤ) ^ 2) u := by
+      have e0 := congrArg LocalKummer389.CubicZ.c0 hw
+      have e1 := congrArg LocalKummer389.CubicZ.c1 hw
+      have e2 := congrArg LocalKummer389.CubicZ.c2 hw
+      simp only [scal] at e0 e1 e2
+      apply LocalKummer389.CubicZ.ext <;> simp only [scal] <;>
+        apply mul_left_cancel₀ hqq <;> push_cast at e0 e1 e2 ⊢
+      · linear_combination e0
+      · linear_combination e1
+      · linear_combination e2
+    exact ih d' (by nlinarith) hd' _ hw'
+  · have hdz : ((d : ℤ) : ZMod q) ≠ 0 := by
+      rw [Int.cast_natCast, Ne, ZMod.natCast_eq_zero_iff]
+      exact hqd
+    have hr := congrArg (resZ q k) hw
+    rw [resZ_mul hgk, resZ_scal] at hr
+    apply hu (resZ q k w / ((d : ℤ) : ZMod q))
+    push_cast at hr hdz ⊢
+    field_simp
+    linear_combination hr
+
+lemma ofInt_scal (n : ℤ) (u : CubicZ) : ofInt (scal n u) = (⟨n, 0, 0⟩ : CubicQ) * ofInt u := by
+  ext <;> simp [ofInt, scal]
+
+/-- **Non-squareness in the field `K`.** -/
+theorem not_isSquare_ofInt (q : ℕ) [Fact q.Prime] (k : ℤ)
+    (hgk : ((definingPolynomial k : ℤ) : ZMod q) = 0)
+    (hred : ∀ t, mulZM q t t = 0 → t = 0) (u : CubicZ)
+    (hu : ∀ s : ZMod q, s * s ≠ resZ q k u) : ¬ IsSquare (ofInt u) := by
+  rintro ⟨z, hz⟩
+  set D : ℕ := z.c0.den * z.c1.den * z.c2.den with hD
+  have hDpos : 0 < D := by
+    have := z.c0.den_pos; have := z.c1.den_pos; have := z.c2.den_pos; positivity
+  let w : CubicZ := ⟨z.c0.num * ((z.c1.den * z.c2.den : ℕ) : ℤ),
+    z.c1.num * ((z.c0.den * z.c2.den : ℕ) : ℤ), z.c2.num * ((z.c0.den * z.c1.den : ℕ) : ℤ)⟩
+  have hw : ofInt w = (⟨(D : ℚ), 0, 0⟩ : CubicQ) * z := by
+    have h0 := Rat.mul_den_eq_num z.c0
+    have h1 := Rat.mul_den_eq_num z.c1
+    have h2 := Rat.mul_den_eq_num z.c2
+    ext <;> simp [ofInt, w, hD]
+    · linear_combination (-(z.c1.den : ℚ) * z.c2.den) * h0
+    · linear_combination (-(z.c0.den : ℚ) * z.c2.den) * h1
+    · linear_combination (-(z.c0.den : ℚ) * z.c1.den) * h2
+  have heq : ofInt (LocalKummer389.mul w w) = ofInt (scal ((D : ℤ) ^ 2) u) := by
+    rw [ofInt_mul, hw, ofInt_scal, hz]
+    have hc : (⟨(((D : ℤ) ^ 2 : ℤ) : ℚ), 0, 0⟩ : CubicQ) =
+        (⟨(D : ℚ), 0, 0⟩ : CubicQ) * ⟨(D : ℚ), 0, 0⟩ := by
+      ext <;> simp; ring
+    rw [hc]; ring
+  exact no_sq_descent q k hgk hred u hu D hDpos w (ofInt_injective heq)
+
+/-! ## The images of `P0 = (0,0)` and `Q1 = (1,0)` -/
+
+def uA : CubicZ := ⟨2, -2, 0⟩
+def uB : CubicZ := ⟨6, -2, 0⟩
+def two : CubicQ := ⟨2, 0, 0⟩
+
+lemma ofInt_uA : ofInt uA = two * two * δ P0 := by
+  ext <;> norm_num [ofInt, uA, two, δ, e, P0]
+
+lemma ofInt_uB : ofInt uB = two * two * δ Q1 := by
+  ext <;> norm_num [ofInt, uB, two, δ, e, Q1]
+
+lemma ofInt_uAB : ofInt (LocalKummer389.mul uA uB) = two * two * (two * two) * (δ P0 * δ Q1) := by
+  rw [ofInt_mul, ofInt_uA, ofInt_uB]; ring
+
+instance : Fact (Nat.Prime 3) := ⟨by norm_num⟩
+instance : Fact (Nat.Prime 11) := ⟨by norm_num⟩
+
+lemma hg3 : ((definingPolynomial 2 : ℤ) : ZMod 3) = 0 := by
+  rw [show definingPolynomial 2 = -3 by norm_num [definingPolynomial]]; decide
+
+lemma hg11 : ((definingPolynomial 0 : ℤ) : ZMod 11) = 0 := by
+  rw [show definingPolynomial 0 = 11 by norm_num [definingPolynomial]]; decide
+
+theorem not_isSquare_delta_P0 : ¬ IsSquare (δ P0) := fun h =>
+  not_isSquare_ofInt 11 0 hg11 reduced11 uA
+    (by have : resZ 11 0 uA = 2 := by simp [resZ, residue, uA]
+        rw [this]; decide)
+    (by rw [ofInt_uA]; exact (IsSquare.mul_self _).mul h)
+
+theorem not_isSquare_delta_Q1 : ¬ IsSquare (δ Q1) := fun h =>
+  not_isSquare_ofInt 3 2 hg3 reduced3 uB
+    (by have : resZ 3 2 uB = 2 := by simp [resZ, residue, uB]
+        rw [this]; decide)
+    (by rw [ofInt_uB]; exact (IsSquare.mul_self _).mul h)
+
+theorem not_isSquare_delta_P0_mul_Q1 : ¬ IsSquare (δ P0 * δ Q1) := fun h =>
+  not_isSquare_ofInt 3 2 hg3 reduced3 _
+    (by have : resZ 3 2 (LocalKummer389.mul uA uB) = 2 := by
+          rw [resZ_mul hg3]
+          simp [resZ, residue, uA, uB]; decide
+        rw [this]; decide)
+    (by rw [ofInt_uAB]; exact ((IsSquare.mul_self _).mul (IsSquare.mul_self _)).mul h)
+
+/-! ## Link to the `LocalKummer389` units `uP`, `uQ` -/
+
+/-- `δ(P0) ≡ uP` modulo `K×²`: explicit square root. -/
+theorem delta_P0_mul_uP_isSquare : IsSquare (δ P0 * ofInt LocalKummer389.uP) :=
+  ⟨⟨43 / 2, -10, -11 / 2⟩, by ext <;> norm_num [δ, e, P0, ofInt, LocalKummer389.uP]⟩
+
+/-- `δ(Q1) ≡ uQ` modulo `K×²`: explicit square root. -/
+theorem delta_Q1_mul_uQ_isSquare : IsSquare (δ Q1 * ofInt LocalKummer389.uQ) :=
+  ⟨⟨3 / 2, -1, -1 / 2⟩, by ext <;> norm_num [δ, e, Q1, ofInt, LocalKummer389.uQ]⟩
+
+lemma ofInt_isUnit_of_mul_eq_one {a b : CubicZ} (h : LocalKummer389.mul a b = LocalKummer389.one) :
+    IsUnit (ofInt a) :=
+  IsUnit.of_mul_eq_one (ofInt b) (by
+    rw [← ofInt_mul, h]; ext <;> simp [ofInt, LocalKummer389.one])
+
+/-- `uP` is not a square even in the field `K` (strengthens `uP_not_square_cubic`). -/
+theorem uP_not_square_in_K : ¬ IsSquare (ofInt LocalKummer389.uP) := fun h =>
+  not_isSquare_delta_P0 (isSquare_of_mul_isSquare
+    (ofInt_isUnit_of_mul_eq_one LocalKummer389.mul_uP_uP_inv) delta_P0_mul_uP_isSquare h)
+
+/-- `uQ` is not a square even in the field `K`. -/
+theorem uQ_not_square_in_K : ¬ IsSquare (ofInt LocalKummer389.uQ) := fun h =>
+  not_isSquare_delta_Q1 (isSquare_of_mul_isSquare
+    (ofInt_isUnit_of_mul_eq_one LocalKummer389.mul_uQ_uQ_inv) delta_Q1_mul_uQ_isSquare h)
+
+/-! ## `P0`, `Q1` are independent in `E(ℚ)/2E(ℚ)` -/
+
+theorem P0_Q1_independent_mod_two (R : Pt389) :
+    P0 ≠ R + R ∧ Q1 ≠ R + R ∧ P0 + Q1 ≠ R + R :=
+  ⟨fun h => not_isSquare_delta_P0 (h ▸ delta_two_mul R),
+   fun h => not_isSquare_delta_Q1 (h ▸ delta_two_mul R),
+   fun h => not_isSquare_delta_P0_mul_Q1 (delta_mul_of_sum P0 Q1 (h ▸ delta_two_mul R))⟩
+
+/-! ## Rank `≥ 2`: `ℤ² ↪ E(ℚ)` -/
+
+theorem zsmul_independent_aux : ∀ (N : ℕ) (m n : ℤ), m.natAbs + n.natAbs = N →
+    m • P0 + n • Q1 = 0 → m = 0 ∧ n = 0 := by
+  intro N
+  induction N using Nat.strong_induction_on with
+  | _ N ih =>
+  intro m n hN hmn
+  have hmP : m • P0 = (m % 2) • P0 + ((m / 2) • P0 + (m / 2) • P0) := by
+    rw [← add_zsmul, ← add_zsmul]; congr 1; omega
+  have hnQ : n • Q1 = (n % 2) • Q1 + ((n / 2) • Q1 + (n / 2) • Q1) := by
+    rw [← add_zsmul, ← add_zsmul]; congr 1; omega
+  set S : Pt389 := (m / 2) • P0 + (n / 2) • Q1 with hS
+  have hsplit : (m % 2) • P0 + (n % 2) • Q1 + (S + S) = 0 := by
+    rw [← hmn, hmP, hnQ, hS]; abel
+  have T := P0_Q1_independent_mod_two (-S)
+  rcases Int.emod_two_eq_zero_or_one m with h1 | h1 <;>
+    rcases Int.emod_two_eq_zero_or_one n with h2 | h2 <;>
+    rw [h1, h2] at hsplit <;> simp only [zero_zsmul, one_zsmul, zero_add, add_zero] at hsplit
+  · have hS0 := no_two_torsion S hsplit
+    by_cases hz : m / 2 = 0 ∧ n / 2 = 0
+    · constructor <;> omega
+    · have hlt : (m / 2).natAbs + (n / 2).natAbs < N := by omega
+      obtain ⟨a, b⟩ := ih _ hlt (m / 2) (n / 2) rfl hS0
+      exact absurd ⟨a, b⟩ hz
+  · exact absurd (by rw [eq_neg_of_add_eq_zero_left hsplit, neg_add]) T.2.1
+  · exact absurd (by rw [eq_neg_of_add_eq_zero_left hsplit, neg_add]) T.1
+  · exact absurd (by rw [eq_neg_of_add_eq_zero_left hsplit, neg_add]) T.2.2
+
+/-- `P0` and `Q1` are `ℤ`-linearly independent in `E(ℚ)`. -/
+theorem P0_Q1_linearIndependent (m n : ℤ) (h : m • P0 + n • Q1 = 0) : m = 0 ∧ n = 0 :=
+  zsmul_independent_aux _ m n rfl h
+
+/-- `(m, n) ↦ m P0 + n Q1`. -/
+def mwHom : ℤ × ℤ →+ Pt389 where
+  toFun mn := mn.1 • P0 + mn.2 • Q1
+  map_zero' := by simp
+  map_add' a b := by simp only [Prod.fst_add, Prod.snd_add, add_zsmul]; abel
+
+theorem mwHom_injective : Function.Injective mwHom := by
+  rw [injective_iff_map_eq_zero]
+  rintro ⟨m, n⟩ h
+  obtain ⟨h1, h2⟩ := P0_Q1_linearIndependent m n h
+  simp [h1, h2]
+
+/-- **`rank E(ℚ) ≥ 2` for `389a1`**, unconditionally: `ℤ²` embeds in Mathlib's `E(ℚ)`. -/
+theorem rank_ge_two :
+    ∃ f : ℤ × ℤ →+ curve389.toAffine.Point, Function.Injective f :=
+  ⟨pt389AddEquivMathlib.toAddMonoidHom.comp mwHom,
+    pt389AddEquivMathlib.injective.comp mwHom_injective⟩
+
+/-! ## `E(ℚ)/2E(ℚ)` has at least four classes -/
+
+/-- `2E(ℚ)`. -/
+def twoE : AddSubgroup Pt389 := (zsmulAddGroupHom (α := Pt389) 2).range
+
+def basisPt (p : Bool × Bool) : Pt389 :=
+  (if p.1 then P0 else 0) + (if p.2 then Q1 else 0)
+
+set_option linter.unusedTactic false in
+set_option linter.unreachableTactic false in
+/-- The classes of `0, P0, Q1, P0 + Q1` in `E(ℚ)/2E(ℚ)` are pairwise distinct. -/
+theorem basisPt_mod_two_injective :
+    Function.Injective (fun p : Bool × Bool => (basisPt p : Pt389 ⧸ twoE)) := by
+  intro a b hab
+  simp only [QuotientAddGroup.eq] at hab
+  obtain ⟨R, hR⟩ := hab
+  simp only [zsmulAddGroupHom_apply, two_zsmul] at hR
+  rcases a with ⟨_ | _, _ | _⟩ <;> rcases b with ⟨_ | _, _ | _⟩ <;>
+    simp only [basisPt, Bool.false_eq_true, ↓reduceIte] at hR ⊢ <;>
+    first
+      | rfl
+      | (exfalso
+         first
+      | exact (P0_Q1_independent_mod_two (R + 0)).1 (by
+          rw [show (R + 0) + (R + 0) = (R + R) + (0 + 0) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + P0)).1 (by
+          rw [show (R + P0) + (R + P0) = (R + R) + (P0 + P0) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + Q1)).1 (by
+          rw [show (R + Q1) + (R + Q1) = (R + R) + (Q1 + Q1) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (P0 + Q1))).1 (by
+          rw [show (R + (P0 + Q1)) + (R + (P0 + Q1)) = (R + R) + ((P0 + Q1) + (P0 + Q1)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (-P0))).1 (by
+          rw [show (R + (-P0)) + (R + (-P0)) = (R + R) + ((-P0) + (-P0)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (-Q1))).1 (by
+          rw [show (R + (-Q1)) + (R + (-Q1)) = (R + R) + ((-Q1) + (-Q1)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (-(P0 + Q1)))).1 (by
+          rw [show (R + (-(P0 + Q1))) + (R + (-(P0 + Q1))) = (R + R) + ((-(P0 + Q1)) + (-(P0 + Q1))) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (P0 - Q1))).1 (by
+          rw [show (R + (P0 - Q1)) + (R + (P0 - Q1)) = (R + R) + ((P0 - Q1) + (P0 - Q1)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (Q1 - P0))).1 (by
+          rw [show (R + (Q1 - P0)) + (R + (Q1 - P0)) = (R + R) + ((Q1 - P0) + (Q1 - P0)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + 0)).2.1 (by
+          rw [show (R + 0) + (R + 0) = (R + R) + (0 + 0) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + P0)).2.1 (by
+          rw [show (R + P0) + (R + P0) = (R + R) + (P0 + P0) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + Q1)).2.1 (by
+          rw [show (R + Q1) + (R + Q1) = (R + R) + (Q1 + Q1) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (P0 + Q1))).2.1 (by
+          rw [show (R + (P0 + Q1)) + (R + (P0 + Q1)) = (R + R) + ((P0 + Q1) + (P0 + Q1)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (-P0))).2.1 (by
+          rw [show (R + (-P0)) + (R + (-P0)) = (R + R) + ((-P0) + (-P0)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (-Q1))).2.1 (by
+          rw [show (R + (-Q1)) + (R + (-Q1)) = (R + R) + ((-Q1) + (-Q1)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (-(P0 + Q1)))).2.1 (by
+          rw [show (R + (-(P0 + Q1))) + (R + (-(P0 + Q1))) = (R + R) + ((-(P0 + Q1)) + (-(P0 + Q1))) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (P0 - Q1))).2.1 (by
+          rw [show (R + (P0 - Q1)) + (R + (P0 - Q1)) = (R + R) + ((P0 - Q1) + (P0 - Q1)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (Q1 - P0))).2.1 (by
+          rw [show (R + (Q1 - P0)) + (R + (Q1 - P0)) = (R + R) + ((Q1 - P0) + (Q1 - P0)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + 0)).2.2 (by
+          rw [show (R + 0) + (R + 0) = (R + R) + (0 + 0) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + P0)).2.2 (by
+          rw [show (R + P0) + (R + P0) = (R + R) + (P0 + P0) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + Q1)).2.2 (by
+          rw [show (R + Q1) + (R + Q1) = (R + R) + (Q1 + Q1) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (P0 + Q1))).2.2 (by
+          rw [show (R + (P0 + Q1)) + (R + (P0 + Q1)) = (R + R) + ((P0 + Q1) + (P0 + Q1)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (-P0))).2.2 (by
+          rw [show (R + (-P0)) + (R + (-P0)) = (R + R) + ((-P0) + (-P0)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (-Q1))).2.2 (by
+          rw [show (R + (-Q1)) + (R + (-Q1)) = (R + R) + ((-Q1) + (-Q1)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (-(P0 + Q1)))).2.2 (by
+          rw [show (R + (-(P0 + Q1))) + (R + (-(P0 + Q1))) = (R + R) + ((-(P0 + Q1)) + (-(P0 + Q1))) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (P0 - Q1))).2.2 (by
+          rw [show (R + (P0 - Q1)) + (R + (P0 - Q1)) = (R + R) + ((P0 - Q1) + (P0 - Q1)) by abel1, hR]; abel1)
+      | exact (P0_Q1_independent_mod_two (R + (Q1 - P0))).2.2 (by
+          rw [show (R + (Q1 - P0)) + (R + (Q1 - P0)) = (R + R) + ((Q1 - P0) + (Q1 - P0)) by abel1, hR]; abel1)
+        )
+
+set_option linter.concreteInstances false in
+/-- **Grounded Mordell–Weil lower bound.** If `E(ℚ)/2E(ℚ)` is finite of order `2^d`
+(weak Mordell–Weil, not yet in Mathlib), then `d ≥ 2` — proved, not assumed. -/
+theorem mwMod2_dim_ge_two [Fintype (Pt389 ⧸ twoE)] {d : ℕ}
+    (hcard : Fintype.card (Pt389 ⧸ twoE) = 2 ^ d) : 2 ≤ d := by
+  have hle := Fintype.card_le_of_injective _ basisPt_mod_two_injective
+  have h4 : Fintype.card (Bool × Bool) = 4 := by decide
+  rw [h4, hcard] at hle
+  exact BSD389Obligations.two_le_of_four_le_two_pow hle
+
+set_option linter.concreteInstances false in
+/-- `Selmer2ExactSequence389` whose `mwMod2Dimension` is the actual `dim 𝔽₂ E(ℚ)/2E(ℚ)`; the
+lower bound field is discharged by `mwMod2_dim_ge_two`. Remaining inputs: finiteness of
+`E(ℚ)/2E(ℚ)`, the Selmer upper bound, and exactness. -/
+def selmer2Grounded [Fintype (Pt389 ⧸ twoE)] (d sel sha : ℕ)
+    (hcard : Fintype.card (Pt389 ⧸ twoE) = 2 ^ d)
+    (hexact : sel = d + sha) (hupper : sel ≤ 2) : BSD389Obligations.Selmer2ExactSequence389 where
+  mwMod2Dimension := d
+  selmerDimension := sel
+  sha2Dimension := sha
+  exactDimension := hexact
+  selmerUpperBound := hupper
+  mwLowerBound := mwMod2_dim_ge_two hcard
+
+set_option linter.concreteInstances false in
+/-- With the Selmer bound, `E(ℚ)/2E(ℚ) ≅ (ℤ/2)²` exactly and `Ш[2] = 0`. -/
+theorem selmer2Grounded_conclusion [Fintype (Pt389 ⧸ twoE)] (d sel sha : ℕ)
+    (hcard : Fintype.card (Pt389 ⧸ twoE) = 2 ^ d)
+    (hexact : sel = d + sha) (hupper : sel ≤ 2) : d = 2 ∧ sha = 0 :=
+  BSD389Obligations.mw_mod2_eq_two_and_sha2_trivial (selmer2Grounded d sel sha hcard hexact hupper)
+
+end Descent389
+
 section CheckAxioms
 #print axioms TorsionAndRank389.frobeniusTrace_mod5
 #print axioms TorsionAndRank389.frobeniusTrace_mod11
@@ -1748,4 +2358,22 @@ section CheckAxioms
 #print axioms HigherRankEulerSystem389.wedge2_add_right
 #print axioms HigherRankEulerSystem389.wedge2_smul_left
 #print axioms HigherRankEulerSystem389.Rank2WedgeModel.generators_ne_of_base_nontrivial
+#print axioms Descent389.delta_add
+#print axioms Descent389.four_cubic_ne_zero
+#print axioms Descent389.no_two_torsion
+#print axioms Descent389.reduced11
+#print axioms Descent389.not_isSquare_ofInt
+#print axioms Descent389.not_isSquare_delta_P0
+#print axioms Descent389.not_isSquare_delta_Q1
+#print axioms Descent389.not_isSquare_delta_P0_mul_Q1
+#print axioms Descent389.delta_P0_mul_uP_isSquare
+#print axioms Descent389.delta_Q1_mul_uQ_isSquare
+#print axioms Descent389.uP_not_square_in_K
+#print axioms Descent389.uQ_not_square_in_K
+#print axioms Descent389.P0_Q1_independent_mod_two
+#print axioms Descent389.P0_Q1_linearIndependent
+#print axioms Descent389.rank_ge_two
+#print axioms Descent389.basisPt_mod_two_injective
+#print axioms Descent389.mwMod2_dim_ge_two
+#print axioms Descent389.selmer2Grounded_conclusion
 end CheckAxioms
