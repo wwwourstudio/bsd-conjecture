@@ -1,6 +1,6 @@
 import Mathlib
 
-set_option maxHeartbeats 800000
+set_option maxHeartbeats 1600000
 set_option maxRecDepth 10000
 
 /-!
@@ -3653,6 +3653,748 @@ theorem weak_bsd_389 :
 
 end BSD389Axioms
 
+namespace DescentFull389
+
+open GroupLaw389 Descent389 Descent389.CubicQ
+
+/-! ## Converse 2-descent: `δ(P) ∈ K×² ⇒ P ∈ 2E(ℚ)` -/
+
+/-- Half-point data from a square root `z = a + bβ + cβ²` of `x - θ`. -/
+lemma half_data (x a b c : ℚ)
+    (h0 : a * a - 11 * (b * c + c * b) - 11 * (c * c) = x + 1 / 2)
+    (h1 : (a * b + b * a) + 9 * (b * c + c * b) - 2 * (c * c) = -1 / 2)
+    (h2 : (a * c + b * b + c * a) + (b * c + c * b) + 10 * (c * c) = 0) :
+    c ≠ 0 ∧
+    (2 * (a + 9 * c - b - 2 * (b / (2 * c)) * b) * (b / (2 * c))
+        + (-11 * c - a - 2 * (b / (2 * c)) * a + 2 * (a + 9 * c - b - 2 * (b / (2 * c)) * b) / 2))
+      ^ 2 = 4 * (b / (2 * c)) ^ 3 + 4 * (b / (2 * c)) ^ 2 - 8 * (b / (2 * c)) + 1 ∧
+    (2 * (a + 9 * c - b - 2 * (b / (2 * c)) * b) / 2) *
+      (2 * (a + 9 * c - b - 2 * (b / (2 * c)) * b) * (b / (2 * c))
+        + (-11 * c - a - 2 * (b / (2 * c)) * a + 2 * (a + 9 * c - b - 2 * (b / (2 * c)) * b) / 2))
+      = 3 * (b / (2 * c)) ^ 2 + 2 * (b / (2 * c)) - 2 ∧
+    x = (2 * (a + 9 * c - b - 2 * (b / (2 * c)) * b) / 2) ^ 2 - 1 - 2 * (b / (2 * c)) := by
+  have hc : c ≠ 0 := by
+    rintro rfl
+    have hb : b * b = 0 := by linarith
+    have : b = 0 := by nlinarith
+    subst this; linarith
+  have ha : a = -(b ^ 2 + 2 * b * c + 10 * c ^ 2) / (2 * c) := by
+    field_simp; linarith
+  have hx : x = a ^ 2 - 22 * b * c - 11 * c ^ 2 - 1 / 2 := by linarith
+  have hR : 2 * b ^ 3 + 4 * b ^ 2 * c - 16 * b * c ^ 2 + 4 * c ^ 3 - c = 0 := by
+    linear_combination (-2 * c) * h1 + (2 * b) * h2
+  refine ⟨hc, ?_, ?_, ?_⟩
+  · rw [ha]; field_simp; linear_combination (4 * b ^ 3 + 8 * b ^ 2 * c - 32 * b * c ^ 2 + 8 * c ^ 3) * hR
+  · rw [ha]; field_simp; linear_combination (3 * b ^ 2 + 4 * b * c - 8 * c ^ 2) * hR
+  · rw [hx, ha]; field_simp; linear_combination (-4 * b - 2 * c) * hR
+
+lemma half_exists (x a b c : ℚ)
+    (h0 : a * a - 11 * (b * c + c * b) - 11 * (c * c) = x + 1 / 2)
+    (h1 : (a * b + b * a) + 9 * (b * c + c * b) - 2 * (c * c) = -1 / 2)
+    (h2 : (a * c + b * b + c * a) + (b * c + c * b) + 10 * (c * c) = 0) :
+    ∃ xp L Y : ℚ, Y ^ 2 = 4 * xp ^ 3 + 4 * xp ^ 2 - 8 * xp + 1 ∧
+      (L / 2) * Y = 3 * xp ^ 2 + 2 * xp - 2 ∧ x = (L / 2) ^ 2 - 1 - 2 * xp := by
+  obtain ⟨-, h1', h2', h3'⟩ := half_data x a b c h0 h1 h2
+  exact ⟨_, _, _, h1', h2', h3'⟩
+
+lemma aff_congr {x y y' : ℚ} (hy : y = y') (h : y ^ 2 + y = x ^ 3 + x ^ 2 - 2 * x)
+    (h' : y' ^ 2 + y' = x ^ 3 + x ^ 2 - 2 * x) : Pt389.aff x y h = Pt389.aff x y' h' := by
+  subst hy; rfl
+
+lemma mem_twoE_iff (P : Pt389) : P ∈ twoE ↔ ∃ R, R + R = P := by
+  simp [twoE, zsmulAddGroupHom_apply, two_zsmul]
+
+lemma delta_neg (Q : Pt389) : δ (-Q) = δ Q := by cases Q <;> rfl
+
+/-- **Converse descent**: `δ(P)` a square in `K` ⇒ `P ∈ 2E(ℚ)`, with the half point
+constructed explicitly from the square root. -/
+theorem mem_twoE_of_isSquare (P : Pt389) (hP : IsSquare (δ P)) : P ∈ twoE := by
+  rw [mem_twoE_iff]
+  cases P with
+  | inf => exact ⟨.inf, rfl⟩
+  | aff x y h =>
+    obtain ⟨z, hz⟩ := hP
+    have e0 := congrArg CubicQ.c0 hz
+    have e1 := congrArg CubicQ.c1 hz
+    have e2 := congrArg CubicQ.c2 hz
+    simp only [δ, e, mul_c0, mul_c1, mul_c2] at e0 e1 e2
+    obtain ⟨xp, L, Y, hon, htan, hxd⟩ :=
+      half_exists x z.c0 z.c1 z.c2 (by linarith) (by linarith) (by linarith)
+    have hQ : ((Y - 1) / 2) ^ 2 + (Y - 1) / 2 = xp ^ 3 + xp ^ 2 - 2 * xp := by
+      linear_combination hon / 4
+    have hY : 2 * ((Y - 1) / 2) + 1 = Y := by ring
+    have h2y := two_y_add_one_ne_zero xp _ hQ
+    have hslope : tangentSlope xp ((Y - 1) / 2) = L / 2 := by
+      unfold tangentSlope; rw [div_eq_iff h2y, hY]; linarith
+    have hx3 : tangentSlope xp ((Y - 1) / 2) ^ 2 - 1 - 2 * xp = x := by rw [hslope, hxd]
+    obtain ⟨y3, h', e'⟩ := Height389.double_aff xp _ hQ
+    have hdx : Height389.dupX xp = x := by
+      rw [← Height389.tangent_x_eq_dupX xp _ hQ]; exact hx3
+    obtain ⟨h3, e3⟩ := Height389.exists_aff_of_x h' hdx
+    have hsum : Pt389.aff xp _ hQ + Pt389.aff xp _ hQ = Pt389.aff x y3 h3 := e'.trans e3
+    have hfac : (y3 - y) * (y3 + y + 1) = 0 := by linear_combination h3 - h
+    rcases mul_eq_zero.mp hfac with hh | hh
+    · exact ⟨_, hsum.trans (aff_congr (by linarith) h3 h)⟩
+    · refine ⟨-(Pt389.aff xp _ hQ), ?_⟩
+      rw [← neg_add, hsum]
+      show negPt _ = _
+      simp only [negPt]
+      exact aff_congr (by linarith) _ h
+
+/-- `δ(P - B)` is a square when `δ(P) δ(B)` is. -/
+lemma isSquare_delta_sub {P B : Pt389} (h : IsSquare (δ P * δ B)) : IsSquare (δ (-B + P)) := by
+  have hadd := delta_add (-B) P
+  rw [delta_neg] at hadd
+  have hu : IsUnit (δ B * δ P) := (delta_isUnit B).mul (delta_isUnit P)
+  exact isSquare_of_mul_isSquare hu (by rw [mul_comm]; exact hadd) (by rw [mul_comm]; exact h)
+
+/-! ## Image bound ⇒ `E(ℚ)/2E(ℚ)` finite of order `≤ 4` -/
+
+/-- **2-Selmer image bound**: every `δ(P)` lies in one of the four classes
+`{1, δ(P0), δ(Q1), δ(P0 + Q1)}` modulo `K×²`. -/
+def DeltaImageBound : Prop := ∀ P : Pt389, ∃ p : Bool × Bool, IsSquare (δ P * δ (basisPt p))
+
+theorem surjective_of_image (hI : DeltaImageBound) :
+    Function.Surjective (fun p : Bool × Bool => (basisPt p : Pt389 ⧸ twoE)) := by
+  intro q
+  induction q using QuotientAddGroup.induction_on with
+  | H P =>
+    obtain ⟨p, hp⟩ := hI P
+    refine ⟨p, ?_⟩
+    show ((basisPt p : Pt389) : Pt389 ⧸ twoE) = P
+    rw [QuotientAddGroup.eq]
+    exact mem_twoE_of_isSquare _ (isSquare_delta_sub hp)
+
+theorem finite_of_image (hI : DeltaImageBound) : Finite (Pt389 ⧸ twoE) :=
+  Finite.of_surjective _ (surjective_of_image hI)
+
+theorem card_le_four_of_image (hI : DeltaImageBound) : Nat.card (Pt389 ⧸ twoE) ≤ 4 := by
+  have h := Nat.card_le_card_of_surjective _ (surjective_of_image hI)
+  have h4 : Nat.card (Bool × Bool) = 4 := by simp
+  rw [h4] at h; exact h
+
+theorem card_eq_four_of_image (hI : DeltaImageBound) : Nat.card (Pt389 ⧸ twoE) = 4 := by
+  have hle := @Nat.card_le_card_of_injective _ _ (finite_of_image hI) _
+    basisPt_mod_two_injective
+  have h4 : Nat.card (Bool × Bool) = 4 := by simp
+  rw [h4] at hle
+  exact le_antisymm (card_le_four_of_image hI) hle
+
+end DescentFull389
+
+/-! # Bilinearity of the Néron–Tate height on `389a1`
+
+Route: only the *upper* quasi-parallelogram bound
+`λ(P+Q) + λ(P−Q) ≤ 2λ(P) + 2λ(Q) + log 1728` is needed; passing to the limit along `2ⁿ`
+gives `ĥ(P+Q) + ĥ(P−Q) ≤ 2ĥ(P) + 2ĥ(Q)`, and applying that to `(P+Q, P−Q)` gives the
+reverse inequality. -/
+
+namespace Bilin389
+
+open GroupLaw389 Height389
+
+/-! ## Integer lemmas -/
+
+/-- Gauss's lemma for `(bX − a)(dX − c)`, in Bézout form. -/
+lemma quad_gauss {a b c d A B C : ℤ} (hb : b ≠ 0) (hd : d ≠ 0) (hab : IsCoprime a b)
+    (hcd : IsCoprime c d) (hA : A ≠ 0) (h1 : A * (a * d + b * c) = B * (b * d))
+    (h2 : A * (a * c) = C * (b * d)) :
+    ∃ k : ℤ, k ≠ 0 ∧ A = k * (b * d) ∧ B = k * (a * d + b * c) ∧ C = k * (a * c) := by
+  -- b ∣ A
+  have hAc : b ∣ A * c := by
+    have : b ∣ (A * c) * a := ⟨C * d, by linear_combination h2⟩
+    exact hab.symm.dvd_of_dvd_mul_right (by simpa [mul_comm] using this)
+  have hAd : b ∣ A * d := by
+    have : b ∣ (A * d) * a := ⟨B * d - A * c, by linear_combination h1⟩
+    exact hab.symm.dvd_of_dvd_mul_right (by simpa [mul_comm] using this)
+  obtain ⟨γ, δ, hγδ⟩ := hcd
+  have hbA : b ∣ A := by
+    have : A = γ * (A * c) + δ * (A * d) := by linear_combination -A * hγδ
+    rw [this]; exact dvd_add (dvd_mul_of_dvd_right hAc _) (dvd_mul_of_dvd_right hAd _)
+  obtain ⟨A₁, rfl⟩ := hbA
+  -- d ∣ A₁
+  have e2 : A₁ * a * c = C * d := by
+    apply mul_left_cancel₀ hb; linear_combination h2
+  have e1 : A₁ * (a * d + b * c) = B * d := by
+    apply mul_left_cancel₀ hb; linear_combination h1
+  have hcd' : IsCoprime c d := ⟨γ, δ, hγδ⟩
+  have hd1 : d ∣ A₁ * a := by
+    have : d ∣ (A₁ * a) * c := ⟨C, by linear_combination e2⟩
+    exact hcd'.symm.dvd_of_dvd_mul_right (by simpa [mul_comm] using this)
+  have hd2 : d ∣ A₁ * b := by
+    have : d ∣ (A₁ * b) * c := ⟨B - A₁ * a, by linear_combination e1⟩
+    exact hcd'.symm.dvd_of_dvd_mul_right (by simpa [mul_comm] using this)
+  obtain ⟨α, β, hαβ⟩ := hab
+  have hdA : d ∣ A₁ := by
+    have : A₁ = α * (A₁ * a) + β * (A₁ * b) := by linear_combination -A₁ * hαβ
+    rw [this]; exact dvd_add (dvd_mul_of_dvd_right hd1 _) (dvd_mul_of_dvd_right hd2 _)
+  obtain ⟨k, rfl⟩ := hdA
+  have hbd : b * d ≠ 0 := mul_ne_zero hb hd
+  refine ⟨k, ?_, by ring, ?_, ?_⟩
+  · rintro rfl; simp at hA
+  · apply mul_right_cancel₀ hbd; linear_combination -h1
+  · apply mul_right_cancel₀ hbd; linear_combination -h2
+
+/-- Degree-2 Mahler-measure inequality: `M(f) ≤ 2 H(f)`. -/
+lemma mahler2 (a b c d : ℤ) :
+    max |a| |b| * max |c| |d| ≤ 2 * max (max |b * d| |a * d + b * c|) |a * c| := by
+  have e1 : |a * d| ≤ |a * d + b * c| + |b * c| := by
+    calc |a * d| = |(a * d + b * c) - b * c| := by ring_nf
+      _ ≤ _ := abs_sub _ _
+  have e2 : |b * c| ≤ |a * d + b * c| + |a * d| := by
+    calc |b * c| = |(a * d + b * c) - a * d| := by ring_nf
+      _ ≤ _ := abs_sub _ _
+  simp only [abs_mul] at e1 e2
+  set M := max (max |b * d| |a * d + b * c|) |a * c| with hM
+  have m1 : |b| * |d| ≤ M := by rw [← abs_mul]; exact le_max_of_le_left (le_max_left _ _)
+  have m2 : |a * d + b * c| ≤ M := le_max_of_le_left (le_max_right _ _)
+  have m3 : |a| * |c| ≤ M := by rw [← abs_mul]; exact le_max_right _ _
+  have hM0 : 0 ≤ M := (abs_nonneg _).trans m2
+  have ha := abs_nonneg a; have hb := abs_nonneg b
+  have hc := abs_nonneg c; have hd := abs_nonneg d
+  rcases le_total |a| |b| with h1 | h1 <;> rcases le_total |c| |d| with h2 | h2
+  · rw [max_eq_right h1, max_eq_right h2]; nlinarith
+  · rw [max_eq_right h1, max_eq_left h2]
+    have : |a| * |d| ≤ |a| * |c| := mul_le_mul_of_nonneg_left h2 ha
+    nlinarith
+  · rw [max_eq_left h1, max_eq_right h2]
+    have : |b| * |c| ≤ |b| * |d| := mul_le_mul_of_nonneg_left h2 hb
+    nlinarith
+  · rw [max_eq_left h1, max_eq_left h2]; nlinarith
+
+lemma abs_add6 (a b c d e f : ℤ) : |a + b + c + d + e + f| ≤ |a| + |b| + |c| + |d| + |e| + |f| :=
+  calc |a + b + c + d + e + f| ≤ |a + b + c + d + e| + |f| := abs_add_le _ _
+    _ ≤ |a + b + c + d| + |e| + |f| := by gcongr; exact abs_add_le _ _
+    _ ≤ |a + b + c| + |d| + |e| + |f| := by gcongr; exact abs_add_le _ _
+    _ ≤ |a + b| + |c| + |d| + |e| + |f| := by gcongr; exact abs_add_le _ _
+    _ ≤ _ := by gcongr; exact abs_add_le _ _
+
+lemma term2 {n1 d1 n2 d2 H1 H2 : ℤ} (hn1 : |n1| ≤ H1) (hd1 : |d1| ≤ H1) (hn2 : |n2| ≤ H2)
+    (hd2 : |d2| ≤ H2) (c : ℤ) (i j : ℕ) (hi : i ≤ 2) (hj : j ≤ 2) :
+    |c * ((n1 ^ i * d1 ^ (2 - i)) * (n2 ^ j * d2 ^ (2 - j)))| ≤ |c| * (H1 ^ 2 * H2 ^ 2) := by
+  have t1 := abs_mono_le hn1 hd1 i (2 - i)
+  have t2 := abs_mono_le hn2 hd2 j (2 - j)
+  rw [Nat.add_sub_cancel' hi] at t1
+  rw [Nat.add_sub_cancel' hj] at t2
+  rw [abs_mul, abs_mul]
+  apply mul_le_mul_of_nonneg_left _ (abs_nonneg _)
+  exact mul_le_mul t1 t2 (abs_nonneg _) (by positivity)
+
+/-! ## Homogenized sum/product of `x(P+Q)`, `x(P−Q)` -/
+
+def AH (n1 d1 n2 d2 : ℤ) : ℤ := (n1 * d2 - n2 * d1) ^ 2
+def SH (n1 d1 n2 d2 : ℤ) : ℤ := d1 ^ 2 * d2 ^ 2 - 4 * d1 ^ 2 * d2 * n2 - 4 * d1 * d2 ^ 2 * n1
+  + 4 * d1 * d2 * n1 * n2 + 2 * d1 * n1 * n2 ^ 2 + 2 * d2 * n1 ^ 2 * n2
+def TH (n1 d1 n2 d2 : ℤ) : ℤ := 3 * d1 ^ 2 * d2 ^ 2 - d1 ^ 2 * d2 * n2 - d1 * d2 ^ 2 * n1
+  + 4 * d1 * d2 * n1 * n2 + n1 ^ 2 * n2 ^ 2
+
+section bounds
+variable {n1 d1 n2 d2 H1 H2 : ℤ} (hn1 : |n1| ≤ H1) (hd1 : |d1| ≤ H1) (hn2 : |n2| ≤ H2)
+  (hd2 : |d2| ≤ H2)
+include hn1 hd1 hn2 hd2
+
+lemma AH_bound : |AH n1 d1 n2 d2| ≤ 17 * (H1 ^ 2 * H2 ^ 2) := by
+  have hH : 0 ≤ H1 ^ 2 * H2 ^ 2 := by positivity
+  have e : AH n1 d1 n2 d2 = 1 * ((n1 ^ 2 * d1 ^ (2 - 2)) * (n2 ^ 0 * d2 ^ (2 - 0)))
+      + (-2) * ((n1 ^ 1 * d1 ^ (2 - 1)) * (n2 ^ 1 * d2 ^ (2 - 1)))
+      + 1 * ((n1 ^ 0 * d1 ^ (2 - 0)) * (n2 ^ 2 * d2 ^ (2 - 2)))
+      + 0 * ((n1 ^ 0 * d1 ^ (2 - 0)) * (n2 ^ 0 * d2 ^ (2 - 0)))
+      + 0 * ((n1 ^ 0 * d1 ^ (2 - 0)) * (n2 ^ 0 * d2 ^ (2 - 0)))
+      + 0 * ((n1 ^ 0 * d1 ^ (2 - 0)) * (n2 ^ 0 * d2 ^ (2 - 0))) := by unfold AH; ring
+  rw [e]
+  refine (abs_add6 _ _ _ _ _ _).trans ?_
+  have := term2 hn1 hd1 hn2 hd2 1 2 0 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 (-2) 1 1 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 1 0 2 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 0 0 0 (by norm_num) (by norm_num)
+  norm_num at *
+  linarith
+
+lemma SH_bound : |SH n1 d1 n2 d2| ≤ 17 * (H1 ^ 2 * H2 ^ 2) := by
+  have hH : 0 ≤ H1 ^ 2 * H2 ^ 2 := by positivity
+  have e : SH n1 d1 n2 d2 = 1 * ((n1 ^ 0 * d1 ^ (2 - 0)) * (n2 ^ 0 * d2 ^ (2 - 0)))
+      + (-4) * ((n1 ^ 0 * d1 ^ (2 - 0)) * (n2 ^ 1 * d2 ^ (2 - 1)))
+      + (-4) * ((n1 ^ 1 * d1 ^ (2 - 1)) * (n2 ^ 0 * d2 ^ (2 - 0)))
+      + 4 * ((n1 ^ 1 * d1 ^ (2 - 1)) * (n2 ^ 1 * d2 ^ (2 - 1)))
+      + 2 * ((n1 ^ 1 * d1 ^ (2 - 1)) * (n2 ^ 2 * d2 ^ (2 - 2)))
+      + 2 * ((n1 ^ 2 * d1 ^ (2 - 2)) * (n2 ^ 1 * d2 ^ (2 - 1))) := by unfold SH; ring
+  rw [e]
+  refine (abs_add6 _ _ _ _ _ _).trans ?_
+  have := term2 hn1 hd1 hn2 hd2 1 0 0 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 (-4) 0 1 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 (-4) 1 0 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 4 1 1 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 2 1 2 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 2 2 1 (by norm_num) (by norm_num)
+  norm_num at *
+  linarith
+
+lemma TH_bound : |TH n1 d1 n2 d2| ≤ 17 * (H1 ^ 2 * H2 ^ 2) := by
+  have hH : 0 ≤ H1 ^ 2 * H2 ^ 2 := by positivity
+  have e : TH n1 d1 n2 d2 = 3 * ((n1 ^ 0 * d1 ^ (2 - 0)) * (n2 ^ 0 * d2 ^ (2 - 0)))
+      + (-1) * ((n1 ^ 0 * d1 ^ (2 - 0)) * (n2 ^ 1 * d2 ^ (2 - 1)))
+      + (-1) * ((n1 ^ 1 * d1 ^ (2 - 1)) * (n2 ^ 0 * d2 ^ (2 - 0)))
+      + 4 * ((n1 ^ 1 * d1 ^ (2 - 1)) * (n2 ^ 1 * d2 ^ (2 - 1)))
+      + 1 * ((n1 ^ 2 * d1 ^ (2 - 2)) * (n2 ^ 2 * d2 ^ (2 - 2)))
+      + 0 * ((n1 ^ 0 * d1 ^ (2 - 0)) * (n2 ^ 0 * d2 ^ (2 - 0))) := by unfold TH; ring
+  rw [e]
+  refine (abs_add6 _ _ _ _ _ _).trans ?_
+  have := term2 hn1 hd1 hn2 hd2 3 0 0 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 (-1) 0 1 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 (-1) 1 0 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 4 1 1 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 1 2 2 (by norm_num) (by norm_num)
+  have := term2 hn1 hd1 hn2 hd2 0 0 0 (by norm_num) (by norm_num)
+  norm_num at *
+  linarith
+
+end bounds
+
+/-! ## Height of the pair `x(P+Q), x(P−Q)` -/
+
+def Sq (x1 x2 : ℚ) : ℚ := 2 * x1 ^ 2 * x2 + 2 * x1 * x2 ^ 2 + 4 * x1 * x2 - 4 * x1 - 4 * x2 + 1
+def Tq (x1 x2 : ℚ) : ℚ := x1 ^ 2 * x2 ^ 2 + 4 * x1 * x2 - x1 - x2 + 3
+
+lemma coprime_num_den (q : ℚ) : IsCoprime q.num (q.den : ℤ) := by
+  rw [Int.isCoprime_iff_gcd_eq_one]; simpa [Int.gcd] using q.reduced
+
+lemma Ht_eq_max (q : ℚ) : (Ht q : ℤ) = max |q.num| |(q.den : ℤ)| := by
+  unfold Ht; push_cast; rw [abs_of_nonneg (by positivity : (0 : ℤ) ≤ q.den)]
+
+/-- **Quasi-parallelogram, arithmetic core:** if `x₊ + x₋ = S/D` and `x₊x₋ = T/D`
+with `D = (x₁ − x₂)²`, then `H(x₊)·H(x₋) ≤ 34 · H(x₁)² · H(x₂)²`. -/
+theorem Ht_pm_le (x1 x2 xp xm : ℚ) (hx : x1 ≠ x2)
+    (hs : (xp + xm) * (x1 - x2) ^ 2 = Sq x1 x2) (hp : xp * xm * (x1 - x2) ^ 2 = Tq x1 x2) :
+    (Ht xp : ℤ) * Ht xm ≤ 34 * ((Ht x1 : ℤ) ^ 2 * (Ht x2 : ℤ) ^ 2) := by
+  set n1 := x1.num; set n2 := x2.num
+  set d1 : ℤ := (x1.den : ℤ); set d2 : ℤ := (x2.den : ℤ)
+  have hn1 : (n1 : ℚ) = x1 * x1.den := (Rat.mul_den_eq_num x1).symm
+  have hn2 : (n2 : ℚ) = x2 * x2.den := (Rat.mul_den_eq_num x2).symm
+  have hd1 : (x1.den : ℚ) ≠ 0 := by exact_mod_cast x1.den_nz
+  have hd2 : (x2.den : ℚ) ≠ 0 := by exact_mod_cast x2.den_nz
+  have ed1 : ((d1 : ℤ) : ℚ) = (x1.den : ℚ) := by simp [d1]
+  have ed2 : ((d2 : ℤ) : ℚ) = (x2.den : ℚ) := by simp [d2]
+  have hA : ((AH n1 d1 n2 d2 : ℤ) : ℚ) = (x1.den : ℚ) ^ 2 * (x2.den : ℚ) ^ 2 * (x1 - x2) ^ 2 := by
+    unfold AH; push_cast; rw [ed1, ed2, hn1, hn2]; ring
+  have hB : ((SH n1 d1 n2 d2 : ℤ) : ℚ) = (x1.den : ℚ) ^ 2 * (x2.den : ℚ) ^ 2 * Sq x1 x2 := by
+    unfold SH Sq; push_cast; rw [ed1, ed2, hn1, hn2]; ring
+  have hC : ((TH n1 d1 n2 d2 : ℤ) : ℚ) = (x1.den : ℚ) ^ 2 * (x2.den : ℚ) ^ 2 * Tq x1 x2 := by
+    unfold TH Tq; push_cast; rw [ed1, ed2, hn1, hn2]; ring
+  have hAne : AH n1 d1 n2 d2 ≠ 0 := by
+    intro h0
+    have : ((AH n1 d1 n2 d2 : ℤ) : ℚ) = 0 := by exact_mod_cast h0
+    rw [hA] at this
+    have hsub : (x1 - x2) ≠ 0 := sub_ne_zero.mpr hx
+    exact (mul_ne_zero (mul_ne_zero (pow_ne_zero 2 hd1) (pow_ne_zero 2 hd2))
+      (pow_ne_zero 2 hsub)) this
+  set a := xp.num; set c := xm.num
+  set b : ℤ := (xp.den : ℤ); set d : ℤ := (xm.den : ℤ)
+  have ha : (a : ℚ) = xp * xp.den := (Rat.mul_den_eq_num xp).symm
+  have hc : (c : ℚ) = xm * xm.den := (Rat.mul_den_eq_num xm).symm
+  have hb0 : b ≠ 0 := by simp only [b]; exact_mod_cast xp.den_nz
+  have hd0 : d ≠ 0 := by simp only [d]; exact_mod_cast xm.den_nz
+  have h1 : AH n1 d1 n2 d2 * (a * d + b * c) = SH n1 d1 n2 d2 * (b * d) := by
+    have : ((AH n1 d1 n2 d2 : ℤ) : ℚ) * (a * d + b * c) = ((SH n1 d1 n2 d2 : ℤ) : ℚ) * (b * d) := by
+      rw [hA, hB, ha, hc]; simp only [b, d]
+      linear_combination ((x1.den : ℚ) ^ 2 * (x2.den : ℚ) ^ 2 * xp.den * xm.den) * hs
+    exact_mod_cast this
+  have h2 : AH n1 d1 n2 d2 * (a * c) = TH n1 d1 n2 d2 * (b * d) := by
+    have : ((AH n1 d1 n2 d2 : ℤ) : ℚ) * (a * c) = ((TH n1 d1 n2 d2 : ℤ) : ℚ) * (b * d) := by
+      rw [hA, hC, ha, hc]; simp only [b, d]
+      linear_combination ((x1.den : ℚ) ^ 2 * (x2.den : ℚ) ^ 2 * xp.den * xm.den) * hp
+    exact_mod_cast this
+  obtain ⟨k, hk, eA, eB, eC⟩ := quad_gauss hb0 hd0 (coprime_num_den xp) (coprime_num_den xm)
+    hAne h1 h2
+  have hk1 : 1 ≤ |k| := Int.one_le_abs hk
+  have le_of_k : ∀ z : ℤ, |z| ≤ |k * z| := fun z => by
+    rw [abs_mul]; exact le_mul_of_one_le_left (abs_nonneg _) hk1
+  have bA := AH_bound (abs_num_le x1) (abs_den_le x1) (abs_num_le x2) (abs_den_le x2)
+  have bB := SH_bound (abs_num_le x1) (abs_den_le x1) (abs_num_le x2) (abs_den_le x2)
+  have bC := TH_bound (abs_num_le x1) (abs_den_le x1) (abs_num_le x2) (abs_den_le x2)
+  have m1 : |b * d| ≤ 17 * ((Ht x1 : ℤ) ^ 2 * (Ht x2 : ℤ) ^ 2) := by
+    have := le_of_k (b * d); rw [← eA] at this; linarith
+  have m2 : |a * d + b * c| ≤ 17 * ((Ht x1 : ℤ) ^ 2 * (Ht x2 : ℤ) ^ 2) := by
+    have := le_of_k (a * d + b * c); rw [← eB] at this; linarith
+  have m3 : |a * c| ≤ 17 * ((Ht x1 : ℤ) ^ 2 * (Ht x2 : ℤ) ^ 2) := by
+    have := le_of_k (a * c); rw [← eC] at this; linarith
+  have hmax := mahler2 a b c d
+  rw [Ht_eq_max xp, Ht_eq_max xm]
+  calc max |a| |b| * max |c| |d| ≤ 2 * max (max |b * d| |a * d + b * c|) |a * c| := hmax
+    _ ≤ 2 * (17 * ((Ht x1 : ℤ) ^ 2 * (Ht x2 : ℤ) ^ 2)) := by
+        gcongr; exact max_le (max_le m1 m2) m3
+    _ = 34 * ((Ht x1 : ℤ) ^ 2 * (Ht x2 : ℤ) ^ 2) := by ring
+
+/-- Sum/product of the `x`-coordinates of `P ± Q` from the chord construction. -/
+lemma chord_sum_prod {x1 y1 x2 y2 : ℚ} (h1 : y1 ^ 2 + y1 = x1 ^ 3 + x1 ^ 2 - 2 * x1)
+    (h2 : y2 ^ 2 + y2 = x2 ^ 3 + x2 ^ 2 - 2 * x2) (hx : x1 ≠ x2) :
+    ((chordSlope x1 y1 x2 y2 ^ 2 - 1 - x1 - x2) + (chordSlope x1 y1 x2 (-1 - y2) ^ 2 - 1 - x1 - x2))
+        * (x1 - x2) ^ 2 = Sq x1 x2 ∧
+      (chordSlope x1 y1 x2 y2 ^ 2 - 1 - x1 - x2) * (chordSlope x1 y1 x2 (-1 - y2) ^ 2 - 1 - x1 - x2)
+        * (x1 - x2) ^ 2 = Tq x1 x2 := by
+  have hD : x2 - x1 ≠ 0 := sub_ne_zero.mpr (Ne.symm hx)
+  set m := chordSlope x1 y1 x2 y2
+  set m' := chordSlope x1 y1 x2 (-1 - y2)
+  have hm : m * (x2 - x1) = y2 - y1 := by simp only [m, chordSlope]; field_simp
+  have hm' : m' * (x2 - x1) = (-1 - y2) - y1 := by simp only [m', chordSlope]; field_simp
+  constructor
+  · unfold Sq
+    linear_combination (m * (x2 - x1) + (y2 - y1)) * hm + (m' * (x2 - x1) + ((-1 - y2) - y1)) * hm'
+      + 2 * h1 + 2 * h2
+  · have hD2 : (x1 - x2) ^ 2 ≠ 0 := pow_ne_zero 2 (sub_ne_zero.mpr hx)
+    apply mul_right_cancel₀ hD2
+    unfold Tq
+    linear_combination
+      (m * (x2 - x1) + (y2 - y1)) * ((m' ^ 2 - 1 - x1 - x2) * (x1 - x2) ^ 2) * hm
+      + (m' * (x2 - x1) + ((-1 - y2) - y1)) * ((y2 - y1) ^ 2 - (1 + x1 + x2) * (x2 - x1) ^ 2) * hm'
+      + (-x1 ^ 3 + 2 * x1 ^ 2 * x2 - x1 ^ 2 + 2 * x1 * x2 ^ 2 + 4 * x1 * x2 - 2 * x1 - 2 * x2 ^ 3
+          - 2 * x2 ^ 2 + y1 ^ 2 + y1 - 2 * y2 ^ 2 - 2 * y2) * h1
+      + (-4 * x1 ^ 3 + 2 * x1 ^ 2 * x2 - 4 * x1 ^ 2 + 2 * x1 * x2 ^ 2 + 4 * x1 * x2 + 4 * x1
+          - x2 ^ 3 - x2 ^ 2 - 2 * x2 + y2 ^ 2 + y2) * h2
+
+end Bilin389
+
+namespace Lead389
+
+open MeasureTheory Set Real
+
+/-! ## Real period `Ω = ∫_{E(ℝ)} |dx/(2y+1)|`
+
+On `E(ℝ)`, `(2y+1)² = F(x) := 4x³ + 4x² - 8x + 1`; each `x` with `F(x) > 0` carries two points,
+so `Ω = 2 ∫_{F>0} dx/√F(x)`. Since `√t = 0` for `t ≤ 0` and `0⁻¹ = 0` in Lean, integrating
+`(√F)⁻¹` over all of `ℝ` gives exactly the integral over `{F > 0}` (both real components). -/
+
+def Fp (x : ℝ) : ℝ := 4 * x ^ 3 + 4 * x ^ 2 - 8 * x + 1
+
+noncomputable def fω (x : ℝ) : ENNReal := ENNReal.ofReal (√(Fp x))⁻¹
+
+/-- The real period of `389a1` as an extended real. -/
+noncomputable def periodE : ENNReal := 2 * ∫⁻ x, fω x
+
+/-- The real period of `389a1`. -/
+noncomputable def period : ℝ := periodE.toReal
+
+lemma fω_measurable : Measurable fω := by
+  unfold fω Fp; fun_prop
+
+lemma piece_lb {a b s : ℝ} (_hab : a ≤ b) (hs : 0 < s)
+    (h : ∀ x ∈ Ico a b, 0 < Fp x ∧ Fp x ≤ s ^ 2) :
+    ENNReal.ofReal ((b - a) / s) ≤ ∫⁻ x in Ico a b, fω x := by
+  calc ENNReal.ofReal ((b - a) / s) = ∫⁻ _ in Ico a b, ENNReal.ofReal (1 / s) := by
+        rw [setLIntegral_const, Real.volume_Ico, ← ENNReal.ofReal_mul (by positivity)]
+        congr 1; field_simp
+    _ ≤ ∫⁻ x in Ico a b, fω x := by
+        apply setLIntegral_mono fω_measurable
+        intro x hx
+        obtain ⟨h0, h1⟩ := h x hx
+        unfold fω
+        apply ENNReal.ofReal_le_ofReal
+        have hsq : √(Fp x) ≤ s := by
+          rw [show s = √(s ^ 2) by rw [Real.sqrt_sq hs.le]]
+          exact Real.sqrt_le_sqrt h1
+        have hpos : 0 < √(Fp x) := Real.sqrt_pos.mpr h0
+        rw [one_div]
+        exact inv_anti₀ hpos hsq
+
+lemma lb_join {a b c : ℝ} (hab : a ≤ b) (hbc : b ≤ c) {X Y : ENNReal}
+    (h1 : X ≤ ∫⁻ x in Ico a b, fω x) (h2 : Y ≤ ∫⁻ x in Ico b c, fω x) :
+    X + Y ≤ ∫⁻ x in Ico a c, fω x := by
+  rw [← Ico_union_Ico_eq_Ico hab hbc,
+    lintegral_union measurableSet_Ico (Ico_disjoint_Ico_same)]
+  exact add_le_add h1 h2
+
+lemma pc0 : ENNReal.ofReal (((-19/10 : ℝ) - (-2)) / (182/100)) ≤ ∫⁻ x in Ico (-2 : ℝ) (-19/10), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (-2) := by linarith
+    have hb : 0 ≤ (-19/10) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma pc1 : ENNReal.ofReal (((-16/10 : ℝ) - (-19/10)) / (283/100)) ≤ ∫⁻ x in Ico (-19/10 : ℝ) (-16/10), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (-19/10) := by linarith
+    have hb : 0 ≤ (-16/10) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma pc2 : ENNReal.ofReal (((-8/10 : ℝ) - (-16/10)) / (3083/1000)) ≤ ∫⁻ x in Ico (-16/10 : ℝ) (-8/10), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (-16/10) := by linarith
+    have hb : 0 ≤ (-8/10) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma pc3 : ENNReal.ofReal (((-2/10 : ℝ) - (-8/10)) / (283/100)) ≤ ∫⁻ x in Ico (-8/10 : ℝ) (-2/10), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (-8/10) := by linarith
+    have hb : 0 ≤ (-2/10) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma pc4 : ENNReal.ofReal (((1/10 : ℝ) - (-2/10)) / (1733/1000)) ≤ ∫⁻ x in Ico (-2/10 : ℝ) (1/10), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (-2/10) := by linarith
+    have hb : 0 ≤ (1/10) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma pc5 : ENNReal.ofReal (((5/4 : ℝ) - (1)) / (2346/1000)) ≤ ∫⁻ x in Ico (1 : ℝ) (5/4), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (1) := by linarith
+    have hb : 0 ≤ (5/4) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma pc6 : ENNReal.ofReal (((3/2 : ℝ) - (5/4)) / (3465/1000)) ≤ ∫⁻ x in Ico (5/4 : ℝ) (3/2), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (5/4) := by linarith
+    have hb : 0 ≤ (3/2) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma pc7 : ENNReal.ofReal (((2 : ℝ) - (3/2)) / (5745/1000)) ≤ ∫⁻ x in Ico (3/2 : ℝ) (2), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (3/2) := by linarith
+    have hb : 0 ≤ (2) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma pc8 : ENNReal.ofReal (((3 : ℝ) - (2)) / (11)) ≤ ∫⁻ x in Ico (2 : ℝ) (3), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (2) := by linarith
+    have hb : 0 ≤ (3) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma pc9 : ENNReal.ofReal (((5 : ℝ) - (3)) / (2369/100)) ≤ ∫⁻ x in Ico (3 : ℝ) (5), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (3) := by linarith
+    have hb : 0 ≤ (5) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma pc10 : ENNReal.ofReal (((10 : ℝ) - (5)) / (6574/100)) ≤ ∫⁻ x in Ico (5 : ℝ) (10), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (5) := by linarith
+    have hb : 0 ≤ (10) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma pc11 : ENNReal.ofReal (((30 : ℝ) - (10)) / (33371/100)) ≤ ∫⁻ x in Ico (10 : ℝ) (30), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (10) := by linarith
+    have hb : 0 ≤ (30) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma pc12 : ENNReal.ofReal (((100 : ℝ) - (30)) / (200978/100)) ≤ ∫⁻ x in Ico (30 : ℝ) (100), fω x :=
+  piece_lb (by norm_num) (by norm_num) (by
+    rintro x ⟨h1, h2⟩
+    have ha : 0 ≤ x - (30) := by linarith
+    have hb : 0 ≤ (100) - x := by linarith
+    unfold Fp
+    constructor <;> nlinarith [mul_nonneg ha hb, mul_nonneg (mul_nonneg ha hb) ha,
+      mul_nonneg (mul_nonneg ha hb) hb, mul_nonneg (mul_nonneg ha ha) ha,
+      mul_nonneg (mul_nonneg hb hb) hb, sq_nonneg x, sq_nonneg (x + 1215/1000),
+      sq_nonneg (x - 549/1000)])
+
+lemma egg_lb : ENNReal.ofReal (((-19/10 : ℝ) - (-2)) / (182/100)) + ENNReal.ofReal (((-16/10 : ℝ) - (-19/10)) / (283/100))
+    + ENNReal.ofReal (((-8/10 : ℝ) - (-16/10)) / (3083/1000)) + ENNReal.ofReal (((-2/10 : ℝ) - (-8/10)) / (283/100))
+    + ENNReal.ofReal (((1/10 : ℝ) - (-2/10)) / (1733/1000)) ≤ ∫⁻ x in Ico (-2 : ℝ) (1/10), fω x :=
+  (lb_join (by norm_num) (by norm_num) (lb_join (by norm_num) (by norm_num) (lb_join (by norm_num) (by norm_num) (lb_join (by norm_num) (by norm_num) pc0 pc1) pc2) pc3) pc4)
+
+lemma unb_lb : ENNReal.ofReal (((5/4 : ℝ) - 1) / (2346/1000)) + ENNReal.ofReal (((3/2 : ℝ) - 5/4) / (3465/1000))
+    + ENNReal.ofReal (((2 : ℝ) - 3/2) / (5745/1000)) + ENNReal.ofReal (((3 : ℝ) - 2) / 11)
+    + ENNReal.ofReal (((5 : ℝ) - 3) / (2369/100)) + ENNReal.ofReal (((10 : ℝ) - 5) / (6574/100))
+    + ENNReal.ofReal (((30 : ℝ) - 10) / (33371/100)) + ENNReal.ofReal (((100 : ℝ) - 30) / (200978/100))
+    ≤ ∫⁻ x in Ico (1 : ℝ) 100, fω x :=
+  (lb_join (by norm_num) (by norm_num) (lb_join (by norm_num) (by norm_num) (lb_join (by norm_num) (by norm_num) (lb_join (by norm_num) (by norm_num) (lb_join (by norm_num) (by norm_num) (lb_join (by norm_num) (by norm_num) (lb_join (by norm_num) (by norm_num) pc5 pc6) pc7) pc8) pc9) pc10) pc11) pc12)
+
+
+/-- Combine: `∫⁻ fω ≥ 1.41`. -/
+lemma lint_lb : ENNReal.ofReal (141 / 100) ≤ ∫⁻ x, fω x := by
+  have hd : Disjoint (Ico (-2 : ℝ) (1/10)) (Ico 1 100) := by
+    rw [Set.disjoint_iff]; rintro x ⟨⟨_, h⟩, ⟨h', _⟩⟩; norm_num at h h'; linarith
+  calc ENNReal.ofReal (141 / 100)
+      ≤ (ENNReal.ofReal (((-19/10 : ℝ) - (-2)) / (182/100)) + ENNReal.ofReal (((-16/10 : ℝ) - (-19/10)) / (283/100))
+        + ENNReal.ofReal (((-8/10 : ℝ) - (-16/10)) / (3083/1000)) + ENNReal.ofReal (((-2/10 : ℝ) - (-8/10)) / (283/100))
+        + ENNReal.ofReal (((1/10 : ℝ) - (-2/10)) / (1733/1000)))
+      + (ENNReal.ofReal (((5/4 : ℝ) - 1) / (2346/1000)) + ENNReal.ofReal (((3/2 : ℝ) - 5/4) / (3465/1000))
+        + ENNReal.ofReal (((2 : ℝ) - 3/2) / (5745/1000)) + ENNReal.ofReal (((3 : ℝ) - 2) / 11)
+        + ENNReal.ofReal (((5 : ℝ) - 3) / (2369/100)) + ENNReal.ofReal (((10 : ℝ) - 5) / (6574/100))
+        + ENNReal.ofReal (((30 : ℝ) - 10) / (33371/100)) + ENNReal.ofReal (((100 : ℝ) - 30) / (200978/100))) := by
+        repeat rw [← ENNReal.ofReal_add (by norm_num) (by norm_num)]
+        exact ENNReal.ofReal_le_ofReal (by norm_num)
+    _ ≤ (∫⁻ x in Ico (-2 : ℝ) (1/10), fω x) + ∫⁻ x in Ico (1 : ℝ) 100, fω x := add_le_add egg_lb unb_lb
+    _ = ∫⁻ x in Ico (-2 : ℝ) (1/10) ∪ Ico 1 100, fω x := (lintegral_union measurableSet_Ico hd).symm
+    _ ≤ ∫⁻ x, fω x := setLIntegral_le_lintegral _ _
+
+/-- **Certified lower bound on the real period**: `Ω ≥ 2.82` (true value `4.98042…`),
+assuming only that the period integral is finite. -/
+theorem period_ge (hfin : periodE ≠ ⊤) : (282 / 100 : ℝ) ≤ period := by
+  have h := lint_lb
+  have hle : ENNReal.ofReal (282 / 100) ≤ periodE := by
+    unfold periodE
+    calc ENNReal.ofReal (282 / 100) = 2 * ENNReal.ofReal (141 / 100) := by
+          rw [show (282 / 100 : ℝ) = 2 * (141 / 100) by norm_num, ENNReal.ofReal_mul (by norm_num)]
+          simp
+      _ ≤ 2 * ∫⁻ x, fω x := by gcongr
+  unfold period
+  exact (ENNReal.ofReal_le_iff_le_toReal hfin).mp hle
+
+
+/-! ## Upper bound on the rank-2 special-value series -/
+
+open LSeries389
+
+def termHiQ (m : ℕ) : ℚ :=
+  if m ≤ 8 then
+    (if 0 ≤ aN m then (aN m : ℚ) / m * tHi (cLo * m) else (aN m : ℚ) / m * tLo (cHi * m))
+  else |(aN m : ℚ)| / m * (4 * eUp (-(cLo * m)) / (cLo * m) ^ 2)
+
+lemma crude_upper {m : ℕ} (hm : 1 ≤ m) :
+    term m ≤ (((|(aN m : ℚ)| / m * (4 * eUp (-(cLo * m)) / (cLo * m) ^ 2) : ℚ)) : ℝ) := by
+  have h := crude_lower hm
+  have habs := abs_term_crude hm
+  -- crude_lower gives `-X ≤ term m` via `-X ≤ -|term m|`; reuse its bound on |term m|
+  have hmR : (0 : ℝ) < m := by exact_mod_cast hm
+  obtain ⟨c1, _⟩ := cc_bounds
+  have hu := le_eUp (r := -(cLo * m)) (Or.inl (by
+    have h1 := cLo_pos; have h2 : (0 : ℚ) ≤ m := by positivity
+    have := mul_nonneg h1.le h2; linarith))
+  have hu0 : (0 : ℝ) ≤ ((eUp (-(cLo * m)) : ℚ) : ℝ) := (exp_pos _).le.trans hu
+  push_cast at hu hu0 ⊢
+  have hcl : (0 : ℝ) < (cLo : ℝ) := by exact_mod_cast cLo_pos
+  have he : exp (-(cc * m)) ≤ exp (-(↑cLo * ↑m)) := by
+    apply exp_le_exp.mpr; nlinarith
+  have hd : (↑cLo * (m : ℝ)) ^ 2 ≤ (cc * m) ^ 2 := by
+    apply pow_le_pow_left₀ (by positivity); nlinarith
+  have hb : 4 * exp (-(cc * m)) / (cc * m) ^ 2 ≤
+      4 * ((eUp (-(cLo * m)) : ℚ) : ℝ) / (↑cLo * ↑m) ^ 2 := by
+    apply div_le_div₀ (by linarith) (by linarith) (by positivity) hd
+  calc term m ≤ |term m| := le_abs_self _
+    _ ≤ _ := habs
+    _ ≤ _ := mul_le_mul_of_nonneg_left hb (by positivity)
+
+lemma termHiQ_ge {m : ℕ} (hm : 1 ≤ m) : term m ≤ ((termHiQ m : ℚ) : ℝ) := by
+  have hmR : (0 : ℝ) < m := by exact_mod_cast hm
+  obtain ⟨c1, c2⟩ := cc_bounds
+  have hcl : (0 : ℚ) < cLo := cLo_pos
+  unfold termHiQ
+  split_ifs with h8 hA
+  · have hxq : (0 : ℚ) < cLo * m := by positivity
+    have g1 := G2_le_tHi _ hxq
+    have g2 : G2 (cc * m) ≤ G2 (((cLo * m : ℚ)) : ℝ) := by
+      apply G2_anti (by push_cast; positivity) (by push_cast; nlinarith)
+    have hA' : (0 : ℝ) ≤ (aN m : ℝ) := by exact_mod_cast hA
+    unfold term; push_cast at g1 g2 ⊢
+    exact mul_le_mul_of_nonneg_left (g2.trans g1) (by positivity)
+  · have hxq : (0 : ℚ) < cHi * m := by
+      have : (0 : ℚ) < cHi := by unfold cHi; norm_num
+      positivity
+    have g1 := G2_ge_tLo _ hxq
+    have g2 : G2 (((cHi * m : ℚ)) : ℝ) ≤ G2 (cc * m) :=
+      G2_anti (mul_pos cc_pos hmR) (by push_cast; nlinarith)
+    have hA' : (aN m : ℝ) < 0 := by exact_mod_cast (not_le.mp hA)
+    unfold term; push_cast at g1 g2 ⊢
+    have hk : (aN m : ℝ) / m ≤ 0 := div_nonpos_of_nonpos_of_nonneg hA'.le hmR.le
+    exact mul_le_mul_of_nonpos_left (g1.trans g2) hk
+  · have := crude_upper hm
+    push_cast at this ⊢
+    exact this
+
+lemma tail_le :
+    ∑' n : ℕ, term (n + 31) ≤ 4 / cc ^ 2 * (exp (-cc) ^ 31 / (1 - exp (-cc))) := by
+  set r := exp (-cc)
+  have hr0 : 0 ≤ r := (exp_pos _).le
+  have hr1 : r < 1 := exp_neg_cc_lt_one
+  have hs : Summable (fun n : ℕ => term (n + 31)) := by
+    have := (summable_nat_add_iff 30).mpr summable_term
+    simpa [add_assoc] using this
+  have hg : Summable (fun n : ℕ => 4 / cc ^ 2 * r ^ (n + 31)) := by
+    apply Summable.mul_left
+    simpa [pow_add] using (summable_geometric_of_lt_one hr0 hr1).mul_right (r ^ 31)
+  have hle : ∀ n : ℕ, term (n + 31) ≤ 4 / cc ^ 2 * r ^ (n + 31) := fun n =>
+    le_of_abs_le (abs_term_le (by omega))
+  calc ∑' n : ℕ, term (n + 31) ≤ ∑' n : ℕ, 4 / cc ^ 2 * r ^ (n + 31) := hs.tsum_le_tsum hle hg
+    _ = 4 / cc ^ 2 * (r ^ 31 / (1 - r)) := by
+        rw [tsum_mul_left]
+        congr 1
+        simp_rw [pow_add]
+        rw [tsum_mul_right, tsum_geometric_of_lt_one hr0 hr1]; ring
+
+def certHiQ : ℚ := 4 * ((∑ m ∈ Finset.range 30, termHiQ (m + 1)) + tailQ)
+
+theorem certHi_check : certHiQ < 5 / 2 ∧ eUp (-cLo) < 1 := by decide +kernel
+
+/-- **Certified upper bound**: the rank-2 special-value series satisfies `Lpp < 2.5`
+(true value `1.51863…`). -/
+theorem Lpp_lt : Lpp < 5 / 2 := by
+  obtain ⟨hcert, hu⟩ := certHi_check
+  have hsplit := summable_term.sum_add_tsum_nat_add 30
+  have hsplit' : ∑' n : ℕ, term (n + 1) =
+      (∑ i ∈ Finset.range 30, term (i + 1)) + ∑' n : ℕ, term (n + 31) := by
+    rw [← hsplit]
+  have hfin : ∑ i ∈ Finset.range 30, term (i + 1) ≤
+      ((∑ m ∈ Finset.range 30, termHiQ (m + 1) : ℚ) : ℝ) := by
+    rw [Rat.cast_sum]; exact Finset.sum_le_sum fun i _ => termHiQ_ge (by omega)
+  have ht := tailQ_ge hu
+  have ht2 := tail_le
+  have hc : ((certHiQ : ℚ) : ℝ) < 5 / 2 := by
+    have h := (Rat.cast_lt (K := ℝ)).mpr hcert; push_cast at h; exact h
+  unfold certHiQ at hc; push_cast at hc hfin
+  unfold Lpp; rw [hsplit']
+  linarith
+
+end Lead389
+
 section CheckAxioms
 #print axioms TorsionAndRank389.frobeniusTrace_mod5
 #print axioms TorsionAndRank389.frobeniusTrace_mod11
@@ -3735,4 +4477,10 @@ section CheckAxioms
 #print axioms BSD389Axioms.analyticRank_eq_two
 #print axioms BSD389Axioms.card_E_mod_two
 #print axioms BSD389Axioms.weak_bsd_389
+#print axioms DescentFull389.mem_twoE_of_isSquare
+#print axioms DescentFull389.card_eq_four_of_image
+#print axioms Bilin389.Ht_pm_le
+#print axioms Bilin389.chord_sum_prod
+#print axioms Lead389.period_ge
+#print axioms Lead389.Lpp_lt
 end CheckAxioms
